@@ -55,27 +55,29 @@ type stripWatcher struct {
 	running      bool
 	closed       bool
 	lastStatuses string
+	statusCount  int
+	handActive   bool
 }
 
 // seen is called with each state the tray's wait returns.
 func (w *stripWatcher) seen(st *registryv1.HandState) {
-	if !stripBusy(st) {
+	active := stripBusy(st)
+	w.mu.Lock()
+	w.handActive = active
+	if active {
+		w.closed = false
+	}
+	count := w.statusCount
+	w.mu.Unlock()
+	retitleStatusPanel(count, active)
+	if !active {
 		return
 	}
-	w.mu.Lock()
-	w.closed = false
-	w.mu.Unlock()
 	w.ensureShown(st)
 }
 
 func (w *stripWatcher) seenStatuses(statuses []statusJSON) {
-	if len(statuses) == 0 {
-		w.mu.Lock()
-		w.lastStatuses = ""
-		w.closed = false
-		w.mu.Unlock()
-		return
-	}
+	count := len(statuses)
 	var fingerprint strings.Builder
 	for _, status := range statuses {
 		fingerprint.WriteString(status.ID)
@@ -84,12 +86,21 @@ func (w *stripWatcher) seenStatuses(statuses []statusJSON) {
 		fingerprint.WriteByte('\n')
 	}
 	w.mu.Lock()
-	if w.lastStatuses != fingerprint.String() {
+	w.statusCount = count
+	if count == 0 {
+		w.lastStatuses = ""
+		w.closed = false
+	} else if w.lastStatuses != fingerprint.String() {
 		w.lastStatuses = fingerprint.String()
 		w.closed = false
 	}
 	closed := w.closed
+	handActive := w.handActive
 	w.mu.Unlock()
+	retitleStatusPanel(count, handActive)
+	if count == 0 {
+		return
+	}
 	if closed {
 		return
 	}

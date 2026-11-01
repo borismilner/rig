@@ -98,7 +98,8 @@ func runTraySupervisor(sup *supervisor) {
 		menuNeeds = systray.AddMenuItem(needsTitle(0), "Open the window on Needs you")
 		menuNeeds.Hide()
 		menuWindow = systray.AddMenuItem(windowTitle(false), "Open or close the Rig window")
-		menuStatus = systray.AddMenuItem("Show status panel", "Restore or reopen Rig's status panel")
+		menuStatus = systray.AddMenuItem("Status panel (0)", "Open the panel; the count is active status updates")
+		menuStatus.Disable()
 		menuDND = systray.AddMenuItemCheckbox("Do Not Disturb", "toasts go to the record only; urgent ones still show", false)
 		go func() {
 			for range menuDND.ClickedCh {
@@ -207,6 +208,20 @@ func retitleWindowItem(sup *supervisor) {
 		return
 	}
 	menuWindow.SetTitle(windowTitle(sup.open()))
+}
+
+// retitleStatusPanel shows the current notification count and only enables the
+// action while the panel has content to open.
+func retitleStatusPanel(count int, handActive bool) {
+	if menuStatus == nil {
+		return
+	}
+	menuStatus.SetTitle(fmt.Sprintf("Status panel (%d)", count))
+	if count > 0 || handActive {
+		menuStatus.Enable()
+		return
+	}
+	menuStatus.Disable()
 }
 
 // pollEstate keeps the icon AND the two fact rows honest for the life of the
