@@ -55,8 +55,8 @@ func selfDeclaration() kernel.Declaration {
 	speechStop.Duration = kernel.DurationSeconds
 	statusPut := leaseWriter("status.put", "Status put", kernel.No,
 		"Post a temporary multiline status update to Rig's edge panel",
-		"Creates an update owned by this connection or replaces one of your own by id. Text is at most 400 UTF-8 bytes and four lines. The expiry defaults to 30 seconds and may be from 1 second to 24 hours. At most four updates may be active estate-wide. Expiry removes the update; status.remove removes it early. Do not include secrets.",
-		"The update id and expiry; reuse the id to replace it or remove it later.")
+		"Creates an update owned by this connection or replaces one of your own by id. Text is at most 400 UTF-8 bytes and four lines. Severity is debug, info, warning or error (default info); an optional icon is up to 32 UTF-8 bytes and replaces the severity icon. The expiry defaults to 30 seconds and may be from 1 second to 24 hours. At most four updates may be active estate-wide. Expiry removes the update; status.remove removes it early. Do not include secrets.",
+		"The update id, sender, severity, icon, timestamp and expiry; reuse the id to replace it or remove it later.")
 	statusPut.Sensitive = []string{"/text"}
 
 	return kernel.Declaration{

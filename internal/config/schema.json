@@ -337,6 +337,37 @@
           "default": "",
           "x-rig-apply": "live",
           "description": "shown in place of this user's own seat on provenance surfaces; empty falls back to the seat name"
+        },
+        "status_panel_accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#769600",
+          "x-rig-apply": "live",
+          "description": "border color for Rig's edge status panel, written as a six-digit HTML color"
+        },
+        "status_panel_font_size": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 32,
+          "default": 14,
+          "x-rig-apply": "live",
+          "description": "body font size in pixels for Rig's edge status panel"
+        },
+        "status_panel_title_font_size": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 32,
+          "default": 15,
+          "x-rig-apply": "live",
+          "description": "title font size in pixels for Rig's edge status panel"
+        },
+        "status_panel_detail_font_size": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 32,
+          "default": 12,
+          "x-rig-apply": "live",
+          "description": "secondary text font size in pixels for Rig's edge status panel"
         }
       }
     }

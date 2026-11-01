@@ -4227,7 +4227,11 @@ type StatusPutRequest struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Text  string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// Zero uses the 30-second default. Otherwise 1000 to 86400000.
-	TtlMs         uint32 `protobuf:"varint,3,opt,name=ttl_ms,json=ttlMs,proto3" json:"ttl_ms,omitempty"`
+	TtlMs uint32 `protobuf:"varint,3,opt,name=ttl_ms,json=ttlMs,proto3" json:"ttl_ms,omitempty"`
+	// One of debug, info, warning or error; empty defaults to info.
+	Severity string `protobuf:"bytes,4,opt,name=severity,proto3" json:"severity,omitempty"`
+	// Optional short UTF-8 emoji or symbol replacing the severity's icon.
+	Icon          string `protobuf:"bytes,5,opt,name=icon,proto3" json:"icon,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4281,6 +4285,20 @@ func (x *StatusPutRequest) GetTtlMs() uint32 {
 		return x.TtlMs
 	}
 	return 0
+}
+
+func (x *StatusPutRequest) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *StatusPutRequest) GetIcon() string {
+	if x != nil {
+		return x.Icon
+	}
+	return ""
 }
 
 type StatusPutResponse struct {
@@ -4496,6 +4514,8 @@ type TransientStatus struct {
 	Owner           string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
 	ExpiresUnixNano int64                  `protobuf:"varint,4,opt,name=expires_unix_nano,json=expiresUnixNano,proto3" json:"expires_unix_nano,omitempty"`
 	UpdatedUnixNano int64                  `protobuf:"varint,5,opt,name=updated_unix_nano,json=updatedUnixNano,proto3" json:"updated_unix_nano,omitempty"`
+	Severity        string                 `protobuf:"bytes,6,opt,name=severity,proto3" json:"severity,omitempty"`
+	Icon            string                 `protobuf:"bytes,7,opt,name=icon,proto3" json:"icon,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -4563,6 +4583,20 @@ func (x *TransientStatus) GetUpdatedUnixNano() int64 {
 		return x.UpdatedUnixNano
 	}
 	return 0
+}
+
+func (x *TransientStatus) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *TransientStatus) GetIcon() string {
+	if x != nil {
+		return x.Icon
+	}
+	return ""
 }
 
 // HandAnswerRequest is the person's answer, from the strip or a terminal.
@@ -7753,11 +7787,13 @@ const file_proto_rig_v1_registry_proto_rawDesc = "" +
 	"\x05width\x18\x03 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x04 \x01(\x05R\x06height\"<\n" +
 	"\x11HandStripResponse\x12'\n" +
-	"\x05state\x18\x01 \x01(\v2\x11.rig.v1.HandStateR\x05state\"M\n" +
+	"\x05state\x18\x01 \x01(\v2\x11.rig.v1.HandStateR\x05state\"}\n" +
 	"\x10StatusPutRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x15\n" +
-	"\x06ttl_ms\x18\x03 \x01(\rR\x05ttlMs\"D\n" +
+	"\x06ttl_ms\x18\x03 \x01(\rR\x05ttlMs\x12\x1a\n" +
+	"\bseverity\x18\x04 \x01(\tR\bseverity\x12\x12\n" +
+	"\x04icon\x18\x05 \x01(\tR\x04icon\"D\n" +
 	"\x11StatusPutResponse\x12/\n" +
 	"\x06status\x18\x01 \x01(\v2\x17.rig.v1.TransientStatusR\x06status\"\x13\n" +
 	"\x11StatusListRequest\"I\n" +
@@ -7765,13 +7801,15 @@ const file_proto_rig_v1_registry_proto_rawDesc = "" +
 	"\bstatuses\x18\x01 \x03(\v2\x17.rig.v1.TransientStatusR\bstatuses\"%\n" +
 	"\x13StatusRemoveRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14StatusRemoveResponse\"\xa3\x01\n" +
+	"\x14StatusRemoveResponse\"\xd3\x01\n" +
 	"\x0fTransientStatus\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
 	"\x05owner\x18\x03 \x01(\tR\x05owner\x12*\n" +
 	"\x11expires_unix_nano\x18\x04 \x01(\x03R\x0fexpiresUnixNano\x12*\n" +
-	"\x11updated_unix_nano\x18\x05 \x01(\x03R\x0fupdatedUnixNano\"?\n" +
+	"\x11updated_unix_nano\x18\x05 \x01(\x03R\x0fupdatedUnixNano\x12\x1a\n" +
+	"\bseverity\x18\x06 \x01(\tR\bseverity\x12\x12\n" +
+	"\x04icon\x18\a \x01(\tR\x04icon\"?\n" +
 	"\x11HandAnswerRequest\x12*\n" +
 	"\x06action\x18\x01 \x01(\x0e2\x12.rig.v1.HandActionR\x06action\"=\n" +
 	"\x12HandAnswerResponse\x12'\n" +

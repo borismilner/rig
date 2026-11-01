@@ -12,24 +12,29 @@ import (
 	"github.com/borismilner/rig/proto/rig/v1/registryv1"
 )
 
-// The countdown and the elapsed time are worked out from rigd's clock, and
-// the strip quits only once the run has been idle for the linger.
-func TestTheStripViewUsesRigdsClockAndLingers(t *testing.T) {
+// The countdown and elapsed time use rigd's clock. The strip waits for the
+// first status poll, stays during hand activity, and closes as soon as both
+// statuses and hand activity are gone.
+func TestTheStripViewUsesRigdsClockAndClosesWhenEmpty(t *testing.T) {
 	now := time.Unix(1000, 0)
 	f := &stripFeed{}
 	f.set(&registryv1.HandState{
 		Phase: registryv1.HandPhase_HAND_PHASE_ASKING, Holder: "righand", WindowMs: 20000,
 		DeadlineUnixNano: now.Add(12 * time.Second).UnixNano(),
 	}, now)
-	if v := f.view(now); v.Phase != "asking" || v.LeftMs != 12000 || v.Quit {
+	if v := f.view(now); v.Phase != "asking" || v.LeftMs != 12000 {
 		t.Fatalf("asking: %+v", v)
 	}
-	f.set(&registryv1.HandState{Phase: registryv1.HandPhase_HAND_PHASE_IDLE, Ended: "finished"}, now)
-	if f.done(now.Add(stripLinger / 2)) {
-		t.Fatal("quit before he could read how it ended")
+	if f.done() {
+		t.Fatal("closed before the first status poll")
 	}
-	if !f.done(now.Add(stripLinger + time.Millisecond)) {
-		t.Fatal("never quit")
+	f.setStatuses(nil)
+	if f.done() {
+		t.Fatal("closed while hand activity is still asking")
+	}
+	f.set(&registryv1.HandState{Phase: registryv1.HandPhase_HAND_PHASE_IDLE, Ended: "finished"}, now)
+	if !f.done() {
+		t.Fatal("did not close after statuses and hand activity ended")
 	}
 }
 

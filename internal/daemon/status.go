@@ -24,6 +24,7 @@ const (
 	statusMaxTTL     = 24 * time.Hour
 	statusMaxText    = 400
 	statusMaxLines   = 4
+	statusMaxIcon    = 32
 	statusMaxActive  = 4
 )
 
@@ -47,6 +48,30 @@ func validStatusText(s string) string {
 	for _, r := range s {
 		if unicode.IsControl(r) && r != '\n' && r != '\t' {
 			return "text must not contain control characters other than line breaks and tabs"
+		}
+	}
+	return ""
+}
+
+func validStatusSeverity(s string) bool {
+	switch s {
+	case "debug", "info", "warning", "error":
+		return true
+	default:
+		return false
+	}
+}
+
+func validStatusIcon(s string) string {
+	if s == "" {
+		return ""
+	}
+	if !utf8.ValidString(s) || len(s) > statusMaxIcon || strings.TrimSpace(s) == "" {
+		return "icon must be 1 to 32 bytes of non-blank UTF-8"
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return "icon must not contain whitespace or control characters"
 		}
 	}
 	return ""
@@ -81,6 +106,18 @@ func (d *Daemon) serveStatusPut(ctx context.Context, c *conn, f *rigv1.Frame) {
 		return
 	}
 	if msg := validStatusText(req.GetText()); msg != "" {
+		c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "rig.status.put: "+msg)
+		return
+	}
+	severity := req.GetSeverity()
+	if severity == "" {
+		severity = "info"
+	}
+	if !validStatusSeverity(severity) {
+		c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "rig.status.put: severity must be debug, info, warning or error")
+		return
+	}
+	if msg := validStatusIcon(req.GetIcon()); msg != "" {
 		c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "rig.status.put: "+msg)
 		return
 	}
@@ -131,6 +168,7 @@ func (d *Daemon) serveStatusPut(ctx context.Context, c *conn, f *rigv1.Frame) {
 	status := &registryv1.TransientStatus{
 		Id: id, Text: req.GetText(), Owner: who.name,
 		ExpiresUnixNano: now.Add(ttl).UnixNano(), UpdatedUnixNano: updated,
+		Severity: severity, Icon: req.GetIcon(),
 	}
 	d.statuses[id] = &statusEntry{status: status, owner: who.name}
 	d.statusMu.Unlock()

@@ -6,11 +6,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -30,11 +34,12 @@ import (
 //go:embed strip.html
 var stripPage []byte
 
+var stripChildPID atomic.Int64
+
 const (
-	stripMargin = 6
-	// How long the strip stays after the run ends, so he reads how it ended.
-	stripLinger = 2500 * time.Millisecond
-	handPoll    = 55 * time.Second
+	stripMargin         = 6
+	defaultStatusAccent = "#769600"
+	handPoll            = 55 * time.Second
 )
 
 // --- the tray's half ---------------------------------------------------------
@@ -46,8 +51,10 @@ type stripWatcher struct {
 	fallback func(*registryv1.HandState) error
 	warn     func(string)
 
-	mu      sync.Mutex
-	running bool
+	mu           sync.Mutex
+	running      bool
+	closed       bool
+	lastStatuses string
 }
 
 // seen is called with each state the tray's wait returns.
@@ -55,11 +62,35 @@ func (w *stripWatcher) seen(st *registryv1.HandState) {
 	if !stripBusy(st) {
 		return
 	}
+	w.mu.Lock()
+	w.closed = false
+	w.mu.Unlock()
 	w.ensureShown(st)
 }
 
 func (w *stripWatcher) seenStatuses(statuses []statusJSON) {
 	if len(statuses) == 0 {
+		w.mu.Lock()
+		w.lastStatuses = ""
+		w.closed = false
+		w.mu.Unlock()
+		return
+	}
+	var fingerprint strings.Builder
+	for _, status := range statuses {
+		fingerprint.WriteString(status.ID)
+		fingerprint.WriteByte(':')
+		fingerprint.WriteString(status.Date)
+		fingerprint.WriteByte('\n')
+	}
+	w.mu.Lock()
+	if w.lastStatuses != fingerprint.String() {
+		w.lastStatuses = fingerprint.String()
+		w.closed = false
+	}
+	closed := w.closed
+	w.mu.Unlock()
+	if closed {
 		return
 	}
 	w.ensureShown(nil)
@@ -68,7 +99,7 @@ func (w *stripWatcher) seenStatuses(statuses []statusJSON) {
 func (w *stripWatcher) ensureShown(st *registryv1.HandState) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.running {
+	if w.running || w.closed {
 		return
 	}
 	exited, err := w.spawn()
@@ -97,9 +128,36 @@ func (w *stripWatcher) ensureShown(st *registryv1.HandState) {
 	}()
 }
 
+func (w *stripWatcher) restore() {
+	w.mu.Lock()
+	w.closed = false
+	running := w.running
+	w.mu.Unlock()
+	if running {
+		if pid := stripChildPID.Load(); pid > 0 && syscall.Kill(int(pid), syscall.SIGUSR1) == nil {
+			return
+		}
+	}
+	w.ensureShown(nil)
+}
+
+func (w *stripWatcher) closedByUser() {
+	w.mu.Lock()
+	w.closed = true
+	w.mu.Unlock()
+}
+
+func watchStripClose(w *stripWatcher) {
+	closed := make(chan os.Signal, 1)
+	signal.Notify(closed, syscall.SIGUSR2)
+	for range closed {
+		w.closedByUser()
+	}
+}
+
 func watchStatuses(w *stripWatcher) {
 	for {
-		statuses, err := listStatuses()
+		statuses, _, err := listStatuses()
 		if err == nil {
 			w.seenStatuses(statuses)
 		}
@@ -160,8 +218,14 @@ func spawnStrip() (<-chan error, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	pid := int64(cmd.Process.Pid)
+	stripChildPID.Store(pid)
 	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
+	go func() {
+		err := cmd.Wait()
+		stripChildPID.CompareAndSwap(pid, 0)
+		exited <- err
+	}()
 	return exited, nil
 }
 
@@ -198,32 +262,59 @@ type stripJSON struct {
 	// A grant (G1-G8), beside the run or alone: who, why, the window, and the
 	// seconds left, worked out here as the others are. GrantPhase is "asking"
 	// or "live", empty when there is none.
-	GrantPhase    string       `json:"grant_phase"`
-	GrantSeat     string       `json:"grant_seat"`
-	GrantReason   string       `json:"grant_reason"`
-	GrantScope    string       `json:"grant_scope"`
-	GrantLeftMs   int64        `json:"grant_left_ms"`
-	GrantWindowMs int64        `json:"grant_window_ms"`
-	Quit          bool         `json:"quit"`
-	Statuses      []statusJSON `json:"statuses"`
-	AtTop         bool         `json:"at_top"`
+	GrantPhase    string               `json:"grant_phase"`
+	GrantSeat     string               `json:"grant_seat"`
+	GrantReason   string               `json:"grant_reason"`
+	GrantScope    string               `json:"grant_scope"`
+	GrantLeftMs   int64                `json:"grant_left_ms"`
+	GrantWindowMs int64                `json:"grant_window_ms"`
+	Statuses      []statusJSON         `json:"statuses"`
+	Accent        string               `json:"accent"`
+	FontSizes     statusPanelFontSizes `json:"font_sizes"`
+	AtTop         bool                 `json:"at_top"`
+}
+
+type statusPanelFontSizes struct {
+	Body   int `json:"body"`
+	Title  int `json:"title"`
+	Detail int `json:"detail"`
+}
+
+type statusPanelSettings struct {
+	Accent    string
+	FontSizes statusPanelFontSizes
+}
+
+func defaultStatusPanelSettings() statusPanelSettings {
+	return statusPanelSettings{
+		Accent:    defaultStatusAccent,
+		FontSizes: statusPanelFontSizes{Body: 14, Title: 15, Detail: 12},
+	}
 }
 
 type statusJSON struct {
-	ID    string `json:"id"`
-	Text  string `json:"text"`
-	Owner string `json:"owner"`
+	ID       string `json:"id"`
+	Text     string `json:"text"`
+	Owner    string `json:"owner"`
+	Severity string `json:"severity"`
+	Icon     string `json:"icon"`
+	Time     string `json:"time"`
+	Date     string `json:"date"`
 }
 
 // stripFeed is the strip's state between rigd and the page.
 type stripFeed struct {
-	mu       sync.Mutex
-	st       *registryv1.HandState
-	idleAt   time.Time // when the run was last seen go idle
-	answer   func(registryv1.HandAction) error
-	statuses []statusJSON
-	atTop    bool
-	height   int
+	mu            sync.Mutex
+	st            *registryv1.HandState
+	idleAt        time.Time // when the run was last seen go idle
+	answer        func(registryv1.HandAction) error
+	minimize      func()
+	close         func()
+	statuses      []statusJSON
+	statusesReady bool
+	settings      statusPanelSettings
+	atTop         bool
+	height        int
 }
 
 func (f *stripFeed) set(st *registryv1.HandState, now time.Time) {
@@ -239,16 +330,36 @@ func (f *stripFeed) set(st *registryv1.HandState, now time.Time) {
 	f.st = st
 }
 
-// done is true once the run has been idle for stripLinger.
-func (f *stripFeed) done(now time.Time) bool {
+// done is true after the first status poll finds no updates and the hand is idle.
+func (f *stripFeed) done() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return len(f.statuses) == 0 && !f.idleAt.IsZero() && now.Sub(f.idleAt) > stripLinger
+	return f.statusesReady && len(f.statuses) == 0 && !f.idleAt.IsZero()
 }
 
 func (f *stripFeed) setStatuses(statuses []statusJSON) {
 	f.mu.Lock()
 	f.statuses = statuses
+	f.statusesReady = true
+	f.mu.Unlock()
+}
+
+func (f *stripFeed) setSettings(settings statusPanelSettings) {
+	defaults := defaultStatusPanelSettings()
+	if !validStatusAccent(settings.Accent) {
+		settings.Accent = defaults.Accent
+	}
+	if !validStatusFontSize(settings.FontSizes.Body) {
+		settings.FontSizes.Body = defaults.FontSizes.Body
+	}
+	if !validStatusFontSize(settings.FontSizes.Title) {
+		settings.FontSizes.Title = defaults.FontSizes.Title
+	}
+	if !validStatusFontSize(settings.FontSizes.Detail) {
+		settings.FontSizes.Detail = defaults.FontSizes.Detail
+	}
+	f.mu.Lock()
+	f.settings = settings
 	f.mu.Unlock()
 }
 
@@ -260,8 +371,8 @@ func (f *stripFeed) view(now time.Time) stripJSON {
 		Phase:  strings.ToLower(strings.TrimPrefix(st.GetPhase().String(), "HAND_PHASE_")),
 		Holder: st.GetHolder(), Reason: st.GetReason(), Activity: st.GetActivity(), Note: st.GetNote(), Ended: st.GetEnded(),
 		WindowMs: int64(st.GetWindowMs()), HeldMs: int64(st.GetLeftMs()),
-		Quit:     !f.idleAt.IsZero() && now.Sub(f.idleAt) > stripLinger,
-		Statuses: append([]statusJSON(nil), f.statuses...), AtTop: f.atTop,
+		Statuses: append([]statusJSON(nil), f.statuses...), Accent: f.settings.Accent,
+		FontSizes: f.settings.FontSizes, AtTop: f.atTop,
 	}
 	if dl := st.GetDeadlineUnixNano(); dl != 0 {
 		out.LeftMs = max(time.Duration(dl-now.UnixNano()), 0).Milliseconds()
@@ -320,6 +431,20 @@ func (f *stripFeed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.atTop = !f.atTop
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
+	case "/strip/minimize":
+		if r.Method != http.MethodPost || f.minimize == nil {
+			http.Error(w, "minimize is POST", http.StatusBadRequest)
+			return
+		}
+		f.minimize()
+		w.WriteHeader(http.StatusNoContent)
+	case "/strip/close":
+		if r.Method != http.MethodPost || f.close == nil {
+			http.Error(w, "close is POST", http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		f.close()
 	case "/strip/resize":
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST required", http.StatusMethodNotAllowed)
@@ -364,24 +489,66 @@ func answerHand(a registryv1.HandAction) error {
 	return c.Call(ctx, "rig.hand.answer", &registryv1.HandAnswerRequest{Action: a}, &registryv1.HandAnswerResponse{})
 }
 
-func listStatuses() ([]statusJSON, error) {
+func listStatuses() ([]statusJSON, statusPanelSettings, error) {
+	settings := defaultStatusPanelSettings()
 	c, err := client.Connect()
 	if err != nil {
-		return nil, err
+		return nil, settings, err
 	}
 	defer c.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), readDeadline)
 	defer cancel()
 	var resp registryv1.StatusListResponse
 	if err := c.Call(ctx, "rig.status.list", &registryv1.StatusListRequest{}, &resp); err != nil {
-		return nil, err
+		return nil, settings, err
 	}
 	out := make([]statusJSON, 0, len(resp.GetStatuses()))
 	for _, s := range resp.GetStatuses() {
-		out = append(out, statusJSON{ID: s.GetId(), Text: s.GetText(), Owner: s.GetOwner()})
+		updated := time.Unix(0, s.GetUpdatedUnixNano()).Local()
+		out = append(out, statusJSON{
+			ID: s.GetId(), Text: s.GetText(), Owner: s.GetOwner(),
+			Severity: s.GetSeverity(), Icon: s.GetIcon(),
+			Time: updated.Format("15:04:05"), Date: updated.Format(time.RFC3339Nano),
+		})
 	}
-	return out, nil
+	var config registryv1.ConfigGetResponse
+	if err := c.Call(ctx, "rig.config.get", &registryv1.ConfigGetRequest{Prefix: "display.status_panel_"}, &config); err == nil {
+		for _, value := range config.GetValues() {
+			if value.GetWinner() == nil {
+				continue
+			}
+			raw := []byte(value.GetWinner().GetValueJson())
+			switch value.GetKey() {
+			case "display.status_panel_accent":
+				var configured string
+				if json.Unmarshal(raw, &configured) == nil && validStatusAccent(configured) {
+					settings.Accent = configured
+				}
+			case "display.status_panel_font_size":
+				_ = json.Unmarshal(raw, &settings.FontSizes.Body)
+			case "display.status_panel_title_font_size":
+				_ = json.Unmarshal(raw, &settings.FontSizes.Title)
+			case "display.status_panel_detail_font_size":
+				_ = json.Unmarshal(raw, &settings.FontSizes.Detail)
+			}
+		}
+	}
+	return out, settings, nil
 }
+
+func validStatusAccent(value string) bool {
+	if len(value) != 7 || value[0] != '#' {
+		return false
+	}
+	for _, r := range value[1:] {
+		if !('0' <= r && r <= '9') && !('a' <= r && r <= 'f') && !('A' <= r && r <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
+func validStatusFontSize(value int) bool { return value >= 10 && value <= 32 }
 
 func removeStatus(id string) error {
 	c, err := client.Connect()
@@ -400,7 +567,7 @@ func runStrip() error {
 	//rig:allow nocontextfree: the strip lives until the run is over, so its end is app.Quit rather than a deadline
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	feed := &stripFeed{st: &registryv1.HandState{}, answer: answerHand}
+	feed := &stripFeed{st: &registryv1.HandState{}, answer: answerHand, settings: defaultStatusPanelSettings()}
 	// XWayland, so the window can refuse focus and be placed: strip_gtk.go.
 	if os.Getenv("GDK_BACKEND") == "" {
 		_ = os.Setenv("GDK_BACKEND", "x11")
@@ -422,18 +589,46 @@ func runStrip() error {
 		Linux:          application.LinuxWindow{WindowIsTranslucent: true},
 		URL:            "/strip.html",
 	})
+	spot := &stripSpot{height: 112}
+	feed.minimize = func() { application.InvokeSync(func() { win.Hide() }) }
+	feed.close = func() {
+		_ = syscall.Kill(os.Getppid(), syscall.SIGUSR2)
+		app.Quit()
+	}
+	restore := make(chan os.Signal, 1)
+	signal.Notify(restore, syscall.SIGUSR1)
+	go func() {
+		for range restore {
+			application.InvokeSync(func() {
+				win.Show()
+				if spot.placed {
+					stripMove(win, spot.physical(spot.x), spot.physical(spot.y()))
+				}
+			})
+		}
+	}()
 	go func() {
 		var after uint64
+		initial := true
 		for ctx.Err() == nil {
-			st, err := handWait(after, handPoll)
+			wait := handPoll
+			if initial {
+				// hand.wait with a zero timeout returns the current snapshot.
+				// Seed idleAt immediately so an empty panel can close without
+				// waiting for the first long poll to time out.
+				wait = 0
+			}
+			st, err := handWait(after, wait)
 			if err != nil {
 				// rigd gone: nothing can drive, so the strip has nothing
 				// to guard. It says so by ending.
 				feed.set(&registryv1.HandState{Phase: registryv1.HandPhase_HAND_PHASE_IDLE, Ended: "rig stopped"}, time.Now())
 				time.Sleep(time.Second)
 				after = 0
+				initial = true
 				continue
 			}
+			initial = false
 			after = st.GetSeq()
 			feed.set(st, time.Now())
 		}
@@ -446,17 +641,17 @@ func runStrip() error {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				statuses, err := listStatuses()
+				statuses, settings, err := listStatuses()
 				if err != nil {
 					feed.setStatuses(nil)
 				} else {
 					feed.setStatuses(statuses)
+					feed.setSettings(settings)
 				}
 			}
 		}
 	}()
 	go func() {
-		spot := &stripSpot{height: 112}
 		defer spot.close()
 		tick := time.NewTicker(40 * time.Millisecond)
 		defer tick.Stop()
@@ -482,7 +677,7 @@ func runStrip() error {
 					spot.move(win)
 				}
 			}
-			if feed.done(time.Now()) {
+			if feed.done() {
 				app.Quit()
 				return
 			}
@@ -503,6 +698,9 @@ func runStrip() error {
 func (f *stripFeed) aim() (stripPt, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if !stripBusy(f.st) {
+		return stripPt{}, false
+	}
 	return stripPt{int(f.st.GetAimX()), int(f.st.GetAimY())}, f.st.GetHasAim()
 }
 
@@ -518,7 +716,18 @@ type stripSpot struct {
 	atTop       bool
 	height      int
 	width       int
+	scale       float32
 	c           *client.Client
+}
+
+// x and y stay in logical screen coordinates for aim checks and rigd. The
+// X11 override-redirect window uses physical pixels, so convert only at the
+// GTK/X11 boundary.
+func (s *stripSpot) physical(v int) int {
+	if s.scale <= 0 {
+		return v
+	}
+	return int(math.Round(float64(v) * float64(s.scale)))
 }
 
 func (s *stripSpot) y() int {
@@ -547,6 +756,7 @@ func (s *stripSpot) place(app *application.App, win *application.WebviewWindow) 
 	if scr == nil {
 		return false
 	}
+	s.scale = scr.ScaleFactor
 	wa := scr.WorkArea
 	if x11, ok := application.InvokeSyncWithResult(func() workArea {
 		r, ok := x11WorkArea()
@@ -561,10 +771,18 @@ func (s *stripSpot) place(app *application.App, win *application.WebviewWindow) 
 	s.top, s.bot = wa.Y+stripMargin, wa.Y+wa.Height-s.height-stripMargin
 	win.SetSize(s.width, s.height)
 	themeOnce.Do(func() { application.InvokeSync(clearThemeBackground) })
-	if !application.InvokeSyncWithResult(func() bool { return stripNoFocus(win, s.x, s.y()) }) {
+	if !application.InvokeSyncWithResult(func() bool {
+		return stripNoFocus(win, s.physical(s.x), s.physical(s.y()))
+	}) {
 		fmt.Fprintln(os.Stderr, "rigwindow: the HANDS OFF strip is not an X11 window, so it cannot refuse the keyboard")
 	}
 	win.Show()
+	// Wails/GTK maps the window after the pre-map XMoveWindow above. The
+	// window manager can assign its default placement during that map, which
+	// leaves the strip floating in the middle of the screen. Reapply the
+	// override-redirect position after Show has completed so the first visible
+	// frame is on the requested screen edge.
+	application.InvokeSync(func() { stripMove(win, s.physical(s.x), s.physical(s.y())) })
 	s.placed = true
 	s.report()
 	return true
@@ -614,7 +832,7 @@ func (s *stripSpot) report() {
 }
 
 func (s *stripSpot) move(win *application.WebviewWindow) {
-	application.InvokeSync(func() { stripMove(win, s.x, s.y()) })
+	application.InvokeSync(func() { stripMove(win, s.physical(s.x), s.physical(s.y())) })
 	s.report()
 }
 
@@ -623,6 +841,7 @@ func (s *stripSpot) resize(app *application.App, win *application.WebviewWindow)
 	if scr == nil {
 		return
 	}
+	s.scale = scr.ScaleFactor
 	wa := scr.WorkArea
 	if x11, ok := application.InvokeSyncWithResult(func() workArea { r, ok := x11WorkArea(); return workArea{r, ok} }).get(); ok && x11.Width > 0 && x11.Height > 0 {
 		wa = x11

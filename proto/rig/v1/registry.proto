@@ -734,6 +734,10 @@ message StatusPutRequest {
   string text = 2;
   // Zero uses the 30-second default. Otherwise 1000 to 86400000.
   uint32 ttl_ms = 3;
+  // One of debug, info, warning or error; empty defaults to info.
+  string severity = 4;
+  // Optional short UTF-8 emoji or symbol replacing the severity's icon.
+  string icon = 5;
 }
 
 message StatusPutResponse {
@@ -760,6 +764,8 @@ message TransientStatus {
   string owner = 3;
   int64 expires_unix_nano = 4;
   int64 updated_unix_nano = 5;
+  string severity = 6;
+  string icon = 7;
 }
 
 // HandAnswerRequest is the person's answer, from the strip or a terminal.

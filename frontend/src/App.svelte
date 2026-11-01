@@ -352,8 +352,9 @@
     gui ? `--hue: var(--h-${gui.hue}); --ohue: var(--o-${gui.hue})` : "",
   );
 
-  // Internal GUIs first, then the registry in the order rig returned it.
-  // Section 11: the rail never re-orders under your hand, so nothing sorts.
+  // Internal GUIs first, then programs that declared an actual pane, in the
+  // registry's order. Information-only programs stay together in Main's
+  // Programs view instead of each taking a dead-end rail entry.
   let entries: RailEntry[] = $derived([
     ...INTERNAL_GUIS.map((g) => ({
       id: g.id,
@@ -362,7 +363,7 @@
       icon: g.icon,
       hue: g.hue,
     })),
-    ...programs.map((p) => ({
+    ...programs.filter((p) => !!p.paneUrl).map((p) => ({
       id: p.id,
       title: `${p.name || p.id} ${p.version}`,
       glyph: programGlyph(p.icon, p.id),

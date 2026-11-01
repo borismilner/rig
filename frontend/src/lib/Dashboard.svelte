@@ -128,6 +128,8 @@
       st: stateOf(p, byId.get(p.id)),
     })),
   );
+  let guiRows = $derived(rows.filter((r) => !!r.p.paneUrl));
+  let registryRows = $derived(rows.filter((r) => !r.p.paneUrl));
   let asking = $derived(rows.filter((r) => r.run?.parked));
   let needN = $derived(asks.length + asking.length);
   let up = $derived(rows.filter((r) => r.st.tone === "good").length);
@@ -319,7 +321,69 @@
             </tr>
           </thead>
           <tbody>
-            {#each rows as { p, run, st } (p.id)}
+            {#if guiRows.length}
+              <tr class="group"><th colspan="7" scope="colgroup">
+                  Program interfaces <span>{guiRows.length}</span>
+                  <small>Open from the left rail</small>
+                </th></tr>
+            {/if}
+            {#each guiRows as { p, run, st } (p.id)}
+              {@const art = programIcon(p.icon)}
+              <tr class="row" onclick={(e) => onrow(e, p.id)}>
+                <td>
+                  <button
+                    class="pname"
+                    aria-label="{p.name || p.id}: open its card"
+                    onclick={() => onopen(p.id)}
+                  >
+                    <span class="ic"
+                      >{#if art}<ProgramIcon node={art} />{:else}{programGlyph(
+                          p.icon,
+                          p.id,
+                        )}{/if}</span
+                    >
+                    {p.name || p.id}<span class="tag">GUI</span>
+                  </button>
+                </td>
+                <td class="mono">{p.version}</td>
+                <td>{p.load || "–"}</td>
+                <td>
+                  <span class="pst" data-tone={st.tone}><i></i>{st.word}</span>
+                  {#if run?.since}<span class="dim">
+                      {forHow(run.since)}</span
+                    >{/if}
+                  {#if p.stale}<span class="tag warn">stale</span>{/if}
+                </td>
+                <td class="num">{p.commands}</td>
+                <td class="num" class:bad={(run?.restarts ?? 0) >= 5}
+                  >{run ? run.restarts : "–"}</td
+                >
+                <td>
+                  {#if guide}
+                    {@const g = standing(guide, p.id)}
+                    <button
+                      class="gstat"
+                      title={g.newer.length
+                        ? `${g.newer.length} rule${g.newer.length > 1 ? "s" : ""} newer than what ${p.name || p.id} was built from`
+                        : g.build?.day
+                          ? `built from a commit of ${g.build.day}, current`
+                          : (g.build?.unknownBecause ?? "rig did not say")}
+                      onclick={() => onguide(p.id)}
+                      ><span class="pst" data-tone={g.tone}
+                        ><i></i>{g.word}</span
+                      ></button
+                    >
+                  {:else}<span class="dim">–</span>{/if}
+                </td>
+              </tr>
+            {/each}
+            {#if registryRows.length}
+              <tr class="group"><th colspan="7" scope="colgroup">
+                  Registry only <span>{registryRows.length}</span>
+                  <small>Details and controls, with no separate GUI</small>
+                </th></tr>
+            {/if}
+            {#each registryRows as { p, run, st } (p.id)}
               {@const art = programIcon(p.icon)}
               <tr class="row" onclick={(e) => onrow(e, p.id)}>
                 <td>
@@ -335,7 +399,6 @@
                         )}{/if}</span
                     >
                     {p.name || p.id}
-                    {#if p.paneUrl}<span class="tag">GUI</span>{/if}
                   </button>
                 </td>
                 <td class="mono">{p.version}</td>
@@ -571,6 +634,27 @@
     width: 100%;
     border-collapse: collapse;
     font-size: var(--fs--1);
+  }
+
+  .group th {
+    padding: 0.85rem 0.7rem 0.45rem;
+    color: var(--fg);
+    text-align: start;
+    font-size: var(--fs--1);
+    font-weight: 650;
+    border-bottom: 1px solid var(--border);
+  }
+  .group span {
+    margin-inline-start: 0.35rem;
+    color: var(--fg-dim);
+    font-family: var(--mono);
+    font-weight: 500;
+  }
+  .group small {
+    float: inline-end;
+    color: var(--fg-dim);
+    font-size: var(--fs--1);
+    font-weight: 400;
   }
   .progs th {
     text-align: start;

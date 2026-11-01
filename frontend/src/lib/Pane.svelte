@@ -95,6 +95,17 @@
     }
   }
 
+  function paneSrc(u: string): string {
+    if (!u) return u;
+    try {
+      const target = new URL(u);
+      target.searchParams.set("rig_parent_origin", window.location.origin);
+      return target.href;
+    } catch {
+      return u;
+    }
+  }
+
   // Never "*": the target origin is named, so a page that is not the one the
   // program declared cannot be handed this window's token set.
   function post(msg: unknown): void {
@@ -238,7 +249,7 @@
     {#key program.id}
       <iframe
         bind:this={frame}
-        src={program.paneUrl}
+        src={paneSrc(program.paneUrl)}
         title={`${program.id}'s own pane`}
         sandbox={SANDBOX}
         referrerpolicy="no-referrer"

@@ -38,6 +38,7 @@ var (
 	menuVersion *systray.MenuItem
 	menuEstate  *systray.MenuItem
 	menuWindow  *systray.MenuItem
+	menuStatus  *systray.MenuItem
 
 	// menuDetail is the third fact row and it is EMPTY while the daemon
 	// answers. Boris, 2026-09-17, on the down state: "it can also indicate it
@@ -77,6 +78,7 @@ var (
 // because a tray that can remove itself is not "always available". Keeping the
 // parameter would leave the capability one line from returning.
 func runTraySupervisor(sup *supervisor) {
+	var statusPanel *stripWatcher
 	systray.Run(func() {
 		systray.SetTooltip("Rig")
 
@@ -96,6 +98,7 @@ func runTraySupervisor(sup *supervisor) {
 		menuNeeds = systray.AddMenuItem(needsTitle(0), "Open the window on Needs you")
 		menuNeeds.Hide()
 		menuWindow = systray.AddMenuItem(windowTitle(false), "Open or close the Rig window")
+		menuStatus = systray.AddMenuItem("Show status panel", "Restore or reopen Rig's status panel")
 		menuDND = systray.AddMenuItemCheckbox("Do Not Disturb", "toasts go to the record only; urgent ones still show", false)
 		go func() {
 			for range menuDND.ClickedCh {
@@ -174,8 +177,15 @@ func runTraySupervisor(sup *supervisor) {
 			spawn: spawnStrip, fallback: notifyHand,
 			warn: func(msg string) { fmt.Fprintln(os.Stderr, "rigwindow: "+msg) },
 		}
+		statusPanel = strip
+		go watchStripClose(strip)
 		go watchHand(strip)
 		go watchStatuses(strip)
+		go func() {
+			for range menuStatus.ClickedCh {
+				statusPanel.restore()
+			}
+		}()
 	}, nil)
 }
 

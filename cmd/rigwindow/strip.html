@@ -1,35 +1,311 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rig status</title>
 <style>
-:root{color-scheme:dark light;--glass:rgba(20,25,32,.97);--line:rgba(255,255,255,.22);--fg:#d8e1ec;--dim:#b4c1d0;--info:#8fc2fb;--on-info:#0d1117;--good:#92cf9a;--warn:#e9bd78;--bad:#f7a59c;--sans:Inter,Cantarell,ui-sans-serif,system-ui,sans-serif}
-@media(prefers-color-scheme:light){:root{--glass:rgba(246,248,251,.98);--line:rgba(38,51,65,.28);--fg:#263341;--dim:#4c5a68;--info:#2f577f;--on-info:#fff;--good:#297029;--warn:#75622b;--bad:#8e3024}}
-*{box-sizing:border-box}html,body{margin:0;width:100%;background:transparent;color:var(--fg);font:14px/1.4 var(--sans);overflow:hidden}body{padding:0}#panel{width:100%;background:var(--glass);border:1px solid var(--line);border-radius:0;box-shadow:0 5px 20px #0008;padding:8px 14px;display:grid;gap:7px}.row{min-height:42px;display:flex;align-items:center;gap:12px}.main{flex:1;min-width:0}.label{color:var(--info);font-size:12px;font-weight:750;letter-spacing:.04em}.title{font-weight:650;font-size:15px;overflow-wrap:anywhere}.meta{color:var(--dim);overflow-wrap:anywhere}.statuses{display:grid;gap:5px}.status{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--line);padding-top:7px;white-space:pre-wrap;overflow-wrap:anywhere}.status .text{flex:1;min-width:0}.owner{color:var(--dim);font-size:12px;white-space:nowrap}.controls{display:flex;gap:6px;align-items:center;flex-shrink:0}button{font:600 13px/1 var(--sans);min-height:34px;padding:0 12px;border-radius:8px;color:var(--fg);background:#ffffff0e;border:1px solid #ffffff2b;cursor:pointer}button:hover{background:#ffffff20}button.primary{color:var(--on-info);background:var(--info);border-color:transparent}button.danger{color:var(--bad)}button.edge{min-width:86px}.error{color:var(--bad);font-size:12px}#statuses:empty{display:none}
-</style></head>
-<body><main id="panel" role="region" aria-label="Rig status panel">
-<section id="hand" class="row" hidden><div class="main"><div id="phase" class="label"></div><div id="title" class="title"></div><div id="meta" class="meta"></div><div id="err" class="error"></div></div><div id="buttons" class="controls"></div></section>
-<section id="statuses" class="statuses" aria-live="polite"></section>
-<div class="row" style="min-height:34px;justify-content:flex-end"><button id="edge" class="edge" type="button">Move to top</button></div>
+:root {
+  color-scheme: dark light;
+  --glass: rgba(20, 25, 32, .97);
+  --line: rgba(148, 163, 184, .22);
+  --font-body: 14px;
+  --font-title: 15px;
+  --font-detail: 12px;
+  --fg: #d8e1ec;
+  --dim: #b4c1d0;
+  --info: #8fc2fb;
+  --on-info: #0d1117;
+  --good: #92cf9a;
+  --warn: #e9bd78;
+  --bad: #f7a59c;
+  --edge-accent: #769600;
+  --sans: Inter, Cantarell, ui-sans-serif, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --glass: rgba(246, 248, 251, .98);
+    --line: rgba(100, 116, 139, .24);
+    --fg: #263341;
+    --dim: #4c5a68;
+    --info: #2f577f;
+    --on-info: #fff;
+    --good: #297029;
+    --warn: #75622b;
+    --bad: #8e3024;
+  }
+}
+:root[data-theme="light"] {
+  --glass: rgba(246, 248, 251, .98);
+  --line: rgba(100, 116, 139, .24);
+  --fg: #263341;
+  --dim: #4c5a68;
+  --info: #2f577f;
+  --on-info: #fff;
+  --good: #297029;
+  --warn: #75622b;
+  --bad: #8e3024;
+}
+* { box-sizing: border-box; }
+html, body {
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--fg);
+  font: var(--font-body)/1.4 var(--sans);
+}
+body { padding: 0; }
+#panel {
+  display: grid;
+  align-content: start;
+  width: 100%;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 2px solid var(--edge-accent);
+  background: var(--glass);
+  box-shadow: 0 5px 20px #0008;
+}
+.titlebar {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
+}
+.brand { display: flex; min-width: 0; align-items: baseline; gap: 9px; }
+.brand strong { font-size: var(--font-title); font-weight: 700; }
+.brand span { color: var(--dim); font-size: var(--font-detail); }
+.toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.row { display: flex; min-height: 42px; align-items: center; gap: 12px; }
+#hand[hidden] { display: none; }
+.main { flex: 1; min-width: 0; }
+.label { color: var(--info); font-size: var(--font-detail); font-weight: 750; letter-spacing: .04em; }
+.title { overflow-wrap: anywhere; font-size: var(--font-title); font-weight: 650; }
+.meta { color: var(--dim); overflow-wrap: anywhere; }
+.statuses { display: grid; align-content: start; gap: 5px; }
+.status {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 70px 110px 38px;
+  align-items: flex-start;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.status .text { flex: 1; min-width: 0; }
+.timestamp { color: var(--dim); font: var(--font-detail)/1.5 ui-monospace, monospace; text-align: right; white-space: nowrap; }
+.sender { color: var(--dim); font-size: var(--font-detail); overflow-wrap: anywhere; }
+.status-icon { display: inline-block; font-size: 17px; line-height: 1.35; text-align: center; }
+.status-icon[data-severity="debug"] { color: var(--info); }
+.status-icon[data-severity="warning"] { color: var(--warn); }
+.status-icon[data-severity="error"] { color: var(--bad); }
+.status-heading {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 70px 110px 38px;
+  gap: 10px;
+  color: var(--dim);
+  font-size: var(--font-detail);
+}
+button {
+  display: inline-grid;
+  width: 38px;
+  min-width: 38px;
+  height: 36px;
+  min-height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--edge-accent);
+  border-radius: 8px;
+  background: #ffffff0e;
+  color: var(--fg);
+  cursor: pointer;
+  font: inherit;
+}
+button:hover { background: color-mix(in srgb, var(--edge-accent) 18%, transparent); }
+button.primary { background: var(--info); color: var(--on-info); }
+button.danger { color: var(--bad); }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.error { color: var(--bad); font-size: var(--font-detail); }
+#statuses:empty { display: none; }
+#statuses[hidden], #hand[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main id="panel" role="region" aria-label="Rig status panel">
+  <header class="titlebar">
+    <div class="brand"><strong>Rig status</strong><span>Live updates</span></div>
+    <div class="toolbar">
+      <button id="edge" type="button" aria-label="Move status panel to top" title="Move status panel to top">
+        <svg id="edge-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      </button>
+      <button id="minimize" type="button" aria-label="Minimize status panel" title="Minimize status panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+      <button id="close" type="button" aria-label="Close status panel" title="Close status panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </header>
+  <section id="hand" class="row" hidden>
+    <div class="main">
+      <div id="phase" class="label"></div>
+      <div id="title" class="title"></div>
+      <div id="meta" class="meta"></div>
+      <div id="err" class="error"></div>
+    </div>
+    <div id="buttons" class="toolbar"></div>
+  </section>
+  <section id="statuses" class="statuses" aria-live="polite" hidden>
+    <div class="status-heading"><span aria-hidden="true"></span><span>Update</span><span>Time</span><span>From</span><span aria-hidden="true"></span></div>
+    <div id="status-rows" class="statuses"></div>
+  </section>
 </main>
 <script>
-"use strict";const $=id=>document.getElementById(id);let key="",lastHeight=0,atTop=false;
-function dur(ms){const s=Math.max(0,Math.ceil(ms/1000));return s<60?s+"s":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
-const join=(...x)=>x.filter(Boolean).join(" · ");
-const phases={
- asking:s=>["STARTS IN "+dur(s.left_ms),s.holder+" wants the desktop",join(s.reason,"starts unless you answer"),[["allow","Allow now","primary"],["hold","Hold",""],["decline","Decline","danger"]]],
- held:s=>["ON HOLD · "+dur(s.held_ms)+" left",s.holder+" is waiting",join(s.reason,"declines in "+dur(s.left_ms)),[["resume","Let it run","primary"],["decline","Decline","danger"]]],
- driving:s=>["HANDS OFF · "+dur(s.since_ms),s.note||s.holder+" is driving",join(s.activity,s.reason),[["pause","Take back","primary"],["stop","Stop","danger"]]],
- paused:s=>["PAUSED · ends in "+dur(s.left_ms),"The desktop is yours again",join(s.holder,s.note),[["resume","Resume","primary"],["stop","Stop","danger"]]],
- grant_asking:s=>["REQUESTED · "+dur(s.grant_window_ms)+" access · expires in "+dur(s.grant_left_ms),s.grant_seat+" requests desktop control",join(s.grant_reason,s.grant_scope?"Only window titled “"+s.grant_scope+"”":"","Silence declines"),[["accept","Accept "+dur(s.grant_window_ms),"primary"],["decline","Decline","danger"]]],
- grant_live:s=>["CONTROL GRANTED · "+dur(s.grant_left_ms)+" left",s.grant_seat+" has desktop control",join(s.grant_reason,s.grant_scope),[["pause","Take back","primary"],["stop","Stop","danger"]]],
- idle:s=>["RECENTLY ENDED",s.holder+": "+(s.ended||"over"),"",[]]
+"use strict";
+const $ = id => document.getElementById(id);
+const iconNS = "http://www.w3.org/2000/svg";
+let key = "", lastHeight = 0, atTop = false;
+const validAccent = value => /^#[0-9a-f]{6}$/i.test(value);
+const severityIcons = { debug: "🐛", info: "ℹ️", warning: "⚠️", error: "⛔" };
+
+function dur(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+const join = (...parts) => parts.filter(Boolean).join(" · ");
+const phases = {
+  asking: s => ["STARTS IN " + dur(s.left_ms), s.holder + " wants the desktop", join(s.reason, "starts unless you answer"), [["allow", "Allow now", "primary"], ["hold", "Hold", ""], ["decline", "Decline", "danger"]]],
+  held: s => ["ON HOLD · " + dur(s.held_ms) + " left", s.holder + " is waiting", join(s.reason, "declines in " + dur(s.left_ms)), [["resume", "Let it run", "primary"], ["decline", "Decline", "danger"]]],
+  driving: s => ["HANDS OFF · " + dur(s.since_ms), s.note || s.holder + " is driving", join(s.activity, s.reason), [["pause", "Take back", "primary"], ["stop", "Stop", "danger"]]],
+  paused: s => ["PAUSED · ends in " + dur(s.left_ms), "The desktop is yours again", join(s.holder, s.note), [["resume", "Resume", "primary"], ["stop", "Stop", "danger"]]],
+  grant_asking: s => ["REQUESTED · " + dur(s.grant_window_ms) + " access · expires in " + dur(s.grant_left_ms), s.grant_seat + " requests desktop control", join(s.grant_reason, s.grant_scope ? "Only window titled “" + s.grant_scope + "”" : "", "Silence declines"), [["accept", "Accept " + dur(s.grant_window_ms), "primary"], ["decline", "Decline", "danger"]]],
+  grant_live: s => ["CONTROL GRANTED · " + dur(s.grant_left_ms) + " left", s.grant_seat + " has desktop control", join(s.grant_reason, s.grant_scope), [["pause", "Take back", "primary"], ["stop", "Stop", "danger"]]],
+  idle: s => ["RECENTLY ENDED", s.holder + ": " + (s.ended || "over"), "", []]
 };
-async function post(path){const r=await fetch(path,{method:"POST"});if(!r.ok)$("err").textContent=(await r.text()).trim();poll()}
-function draw(s){atTop=s.at_top;$("edge").textContent=atTop?"Move to bottom":"Move to top";let phase=s.phase;if(phase==="idle"&&s.grant_phase)phase="grant_"+s.grant_phase;const active=phase!=="idle"||s.holder||s.ended;$("hand").hidden=!active;if(active){const [a,b,c,buttons]=(phases[phase]||phases.idle)(s);$("phase").textContent=a;$("title").textContent=b;$("meta").textContent=c;const k=phase+buttons.map(x=>x[0]).join();if(k!==key){key=k;$("buttons").replaceChildren(...buttons.map(([word,label,cls])=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.className=cls;x.onclick=()=>post("/strip/answer?action="+word);return x}))}}
-const host=$("statuses"),ids=s.statuses.map(x=>x.id).join("|");if(host.dataset.ids!==ids||host.dataset.text!==s.statuses.map(x=>x.text+x.owner).join("\n")){host.dataset.ids=ids;host.dataset.text=s.statuses.map(x=>x.text+x.owner).join("\n");host.replaceChildren(...s.statuses.map(x=>{const row=document.createElement("div");row.className="status";const text=document.createElement("div");text.className="text";text.textContent=x.text;const owner=document.createElement("span");owner.className="owner";owner.textContent=x.owner;const btn=document.createElement("button");btn.type="button";btn.className="danger";btn.textContent="Dismiss";btn.setAttribute("aria-label","Dismiss update from "+x.owner);btn.onclick=()=>post("/strip/status/remove?id="+encodeURIComponent(x.id));row.append(text,owner,btn);return row}))}
-requestAnimationFrame(()=>{const h=Math.ceil($("panel").getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;fetch("/strip/resize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({height:h})})}})}
-async function poll(){try{const r=await fetch("/strip/poll");draw(await r.json())}catch{}}
-$("edge").onclick=()=>post("/strip/edge");setInterval(poll,500);poll();
-</script></body></html>
+
+function iconButton(label, path, className = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  const svg = document.createElementNS(iconNS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS(iconNS, "path");
+  shape.setAttribute("d", path);
+  svg.append(shape);
+  button.append(svg);
+  return button;
+}
+
+async function post(path) {
+  const response = await fetch(path, { method: "POST" });
+  if (!response.ok) $("err").textContent = (await response.text()).trim();
+  poll();
+}
+
+function draw(state) {
+  atTop = state.at_top;
+  if (validAccent(state.accent)) document.documentElement.style.setProperty("--edge-accent", state.accent);
+  const sizes = state.font_sizes || {};
+  for (const [name, value] of Object.entries({body: sizes.body, title: sizes.title, detail: sizes.detail})) {
+    if (Number.isInteger(value) && value >= 10 && value <= 32) {
+      document.documentElement.style.setProperty("--font-" + name, value + "px");
+    }
+  }
+  const edgeLabel = atTop ? "Move status panel to bottom" : "Move status panel to top";
+  $("edge").setAttribute("aria-label", edgeLabel);
+  $("edge").title = edgeLabel;
+  $("edge-icon").innerHTML = atTop ? "<path d=\"M12 5v14M18 13l-6 6-6-6\"/>" : "<path d=\"M12 19V5M6 11l6-6 6 6\"/>";
+
+  let phase = state.phase;
+  if (phase === "idle" && state.grant_phase) phase = "grant_" + state.grant_phase;
+  const active = phase !== "idle" || state.holder || state.ended;
+  $("hand").hidden = !active;
+  $("hand").style.display = active ? "flex" : "none";
+  if (active) {
+    const [label, title, meta, actions] = (phases[phase] || phases.idle)(state);
+    $("phase").textContent = label;
+    $("title").textContent = title;
+    $("meta").textContent = meta;
+    const actionKey = phase + actions.map(action => action[0]).join();
+    if (actionKey !== key) {
+      key = actionKey;
+      $("buttons").replaceChildren(...actions.map(([word, name, style]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.className = style;
+        button.onclick = () => post("/strip/answer?action=" + word);
+        return button;
+      }));
+    }
+  }
+
+  const section = $("statuses");
+  section.hidden = state.statuses.length === 0;
+  section.style.display = state.statuses.length ? "grid" : "none";
+  const host = $("status-rows");
+  const ids = state.statuses.map(status => status.id).join("|");
+  const contentKey = state.statuses.map(status => [status.text, status.owner, status.date, status.severity, status.icon].join("\0")).join("\n");
+  if (host.dataset.ids !== ids || host.dataset.text !== contentKey) {
+    host.dataset.ids = ids;
+    host.dataset.text = contentKey;
+    host.replaceChildren(...state.statuses.map(status => {
+      const row = document.createElement("div");
+      row.className = "status";
+      const icon = document.createElement("span");
+      icon.className = "status-icon";
+      icon.dataset.severity = status.severity;
+      icon.textContent = status.icon || severityIcons[status.severity] || severityIcons.info;
+      icon.setAttribute("role", "img");
+      icon.setAttribute("aria-label", status.severity + " status");
+      icon.title = status.severity + " status";
+      const text = document.createElement("div");
+      text.className = "text";
+      text.textContent = status.text;
+      const sender = document.createElement("span");
+      sender.className = "sender";
+      sender.textContent = status.owner;
+      const timestamp = document.createElement("time");
+      timestamp.className = "timestamp";
+      timestamp.dateTime = status.date;
+      timestamp.textContent = status.time;
+      timestamp.title = status.date;
+      const dismiss = iconButton("Dismiss update from " + status.owner, "M18 6 6 18M6 6l12 12", "danger");
+      dismiss.onclick = () => post("/strip/status/remove?id=" + encodeURIComponent(status.id));
+      row.append(icon, text, timestamp, sender, dismiss);
+      return row;
+    }));
+  }
+
+  requestAnimationFrame(() => {
+    const height = Math.ceil($("panel").getBoundingClientRect().height);
+    if (height !== lastHeight) {
+      lastHeight = height;
+      fetch("/strip/resize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ height }) });
+    }
+  });
+}
+
+async function poll() {
+  try {
+    const response = await fetch("/strip/poll");
+    draw(await response.json());
+  } catch {}
+}
+
+$("edge").onclick = () => post("/strip/edge");
+$("minimize").onclick = () => post("/strip/minimize");
+$("close").onclick = () => post("/strip/close");
+setInterval(poll, 500);
+poll();
+</script>
+</body>
+</html>

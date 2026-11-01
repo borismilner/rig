@@ -83,6 +83,15 @@ implementation to start (2026-10-03).** The build order is below.
 | **43** | **A program's GUI and its information are separate.** Picked from the side rail, a program shows its GUI; picked from Main, its information and settings. This replaces 14's "picking a program opens its tab" for Main |
 | **44** | **Every program GUI carries a button that opens its information and settings**, as a layer over the GUI, never as part of it, so they do not interfere |
 
+### Requirements 45 and 46, Boris, 2026-11-01
+
+| **45** | **The rail is for real interaction views.** A registered program with its own GUI gets its own rail entry and opens that GUI. Programs without a GUI are grouped together in Main's Programs view, where their registry details remain available; they do not each get a generated information-only rail entry. This narrows requirement 43's rail rule: a program appears there only when it has a GUI |
+| **46** | **The live-session dashboard and conversation proxy belong in Rig's own GUI**, opened by "Show rig", rather than a separate desktop window. It shows each live session's current reported activity and, only when explicitly shared, its next planned steps. It lets Boris read and answer agent messages through Rig's durable message queue. The dashboard does not infer a plan from an agent's purpose or activity |
+| **47** | **The edge status panel has a distinct title area and a clearly visible border accent, lime by default, configurable in Rig's settings file.** Its body, title and secondary text sizes are separately configurable there too. Inner separators are understated gray. Moving the panel between the top and bottom is a clear icon button, and dismissing an update is also an icon button; both remain accessible by name and tooltip. The color is not configured through a button in the panel |
+| **48** | **Every status update has its own timestamp column** showing the local 24-hour time as `HH:MM:SS`; changing an update refreshes that timestamp |
+| **49** | **Status updates are fully dynamic:** an agent may add, update by id, or remove them, and expiry removes them automatically. Each row identifies its sender and has an icon column for debug, info, warning and error states; an agent may provide its own emoji/icon in place of the severity icon |
+| **50** | **The edge panel can be minimized, restored and closed.** The Rig system-tray menu can restore or reopen it. It closes as soon as its status updates are gone and no desktop hand action is active; it waits for the first status poll before treating the panel as empty |
+
 Requirements 6 to 8, Boris to the rig lead, 2026-10-03, verbatim: *"The
 main tab which is the default should show all the most important
 information about `rig` and about all the programs that it represents (the
