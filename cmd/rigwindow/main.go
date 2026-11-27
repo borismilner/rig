@@ -165,11 +165,13 @@ func runWindow() error {
 
 	// Requirement 25: the tray says "needs" on stdin when he clicks while
 	// something waits; the window comes forward and the page takes the ask.
-	go readTray(os.Stdin, func() {
+	// plan/11 requirement 5: "pane <id>" likewise, for a program bringing
+	// its own pane forward (pane.go).
+	go readTray(os.Stdin, func(event string) {
 		win.UnMinimise()
 		win.Show()
 		win.Focus()
-		app.Event.Emit(needsEvent)
+		app.Event.Emit(event)
 	})
 
 	// No WindowClosing hook. The old one cancelled the close and hid the

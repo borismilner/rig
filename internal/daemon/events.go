@@ -27,6 +27,9 @@ const (
 	maxEventWait    = 60 * time.Second
 	maxEventKinds   = 32
 	eventSourceRig  = "rig"
+	// paneShowKind is both the word a program publishes under its own id
+	// and rig's own kind that repeats it for the window (plan/11 req 5).
+	paneShowKind = "pane.show"
 )
 
 // eventBus holds the latest events and wakes waiters. Its zero value is
@@ -320,6 +323,13 @@ func (d *Daemon) serveEventsPublish(c *conn, f *rigv1.Frame) {
 		return
 	}
 	ev, delivered, _ := d.events.publishTo(req.GetKind(), program, req.GetPayloadJson(), "")
+	if req.GetKind() == program+"."+paneShowKind {
+		// The window may not wait on every program's kinds (badPattern), so
+		// rig repeats the request under its own kind. The source is the
+		// connection's program and never the payload, which is what lets
+		// the window trust it: no program can ask for another's pane.
+		_, _, _ = d.events.publishTo(paneShowKind, program, req.GetPayloadJson(), "")
+	}
 	c.reply(id, &registryv1.EventsPublishResponse{Event: ev, Delivered: delivered})
 }
 

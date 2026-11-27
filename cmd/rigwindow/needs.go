@@ -34,14 +34,41 @@ var wantNeeds atomic.Bool
 // last looked, and forgets the ask.
 func (RigService) TakeNeeds() bool { return wantNeeds.Swap(false) }
 
-// readTray takes the tray's lines until the pipe closes. Anything but
-// "needs" is ignored: a window started by hand reads a terminal.
-func readTray(r io.Reader, show func()) {
+// wantPane is the program whose pane the tray asked for (pane.go), kept
+// the same way so a page still loading finds it.
+var (
+	wantPaneMu sync.Mutex
+	wantPane   string
+)
+
+// TakePane is the program whose pane the tray asked for since the page last
+// looked, or empty, and forgets the ask.
+func (RigService) TakePane() string {
+	wantPaneMu.Lock()
+	defer wantPaneMu.Unlock()
+	id := wantPane
+	wantPane = ""
+	return id
+}
+
+// readTray takes the tray's lines until the pipe closes: "needs", or
+// "pane <program>". show gets the page event to emit. Anything else is
+// ignored: a window started by hand reads a terminal.
+func readTray(r io.Reader, show func(event string)) {
 	sc := bufio.NewScanner(r)
 	for sc.Scan() {
-		if strings.TrimSpace(sc.Text()) == needsLine {
+		line := strings.TrimSpace(sc.Text())
+		if line == needsLine {
 			wantNeeds.Store(true)
-			show()
+			show(needsEvent)
+			continue
+		}
+		word, id, ok := strings.Cut(line, " ")
+		if id = strings.TrimSpace(id); ok && word == paneLine && id != "" && !strings.ContainsAny(id, " \t") {
+			wantPaneMu.Lock()
+			wantPane = id
+			wantPaneMu.Unlock()
+			show(paneEvent)
 		}
 	}
 }

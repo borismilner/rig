@@ -149,6 +149,14 @@ export function TakeNeeds(): $CancellablePromise<boolean> {
 }
 
 /**
+ * TakePane is the program whose pane the tray asked for since the page last
+ * looked, or empty, and forgets the ask.
+ */
+export function TakePane(): $CancellablePromise<string> {
+    return $Call.ByID(674166782);
+}
+
+/**
  * Try calls one capability. args is the JSON object the panel's form built.
  * A refusal from rig is an answer, not an error: it comes back with OK false
  * and rig's own words, so the panel shows it where the result goes.

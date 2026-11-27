@@ -406,6 +406,20 @@ built and measured: `design/visual-system.html`, engine at `design/theme.js`.
     tray with no path that opens it uninvited**, which is what *"it is usually a
     background worker and shown ad-hoc"* means in one sentence.
 
+    ⛔ **AMENDED 2026-11-27: A PROGRAM MAY BRING ITS OWN PANE FORWARD AFTER A
+    USER ACTION.** Boris chose *"Rig window pane"* for a scan sent from Tulip on
+    the phone: the scan opens in deskscan's pane whether or not the window is
+    up. The act is still his (he pressed Send on the phone), so this is shown
+    ad-hoc, not uninvited. **The route, and its only route:** the program
+    publishes `<its id>.pane.show` (declared under events); rigd repeats it as
+    its own `pane.show` with the program as `source`, because the window may
+    not wait on another program's kinds; the tray (`cmd/rigwindow/pane.go`)
+    waits on `pane.show`, trusts only `source`, ignores anything older than two
+    minutes and primes its cursor first, so a tray start or a rigd restart
+    never opens a window. It starts the window if none is up and writes
+    `pane <id>` on its stdin; the page closes settings and cards and picks
+    that pane. **Login, a unit restart and an idle tray still open nothing.**
+
     ✅ ⛔ **BUILT, DEPLOYED AND DEMONSTRATED THE SAME MORNING. THE TABLE ROW
     ABOVE THAT SAYS THE CLOSE HOOK IS `[read it]`, NEVER EXERCISED, IS NOW
     SUPERSEDED.** Boris: *"You can redeploy whenever you want."* `make

@@ -10,7 +10,7 @@ import (
 func TestTheTraysLineAsksForNeedsYouAndThePageTakesItOnce(t *testing.T) {
 	wantNeeds.Store(false)
 	shown := 0
-	readTray(strings.NewReader("hello\n needs \nneedsx\n"), func() { shown++ })
+	readTray(strings.NewReader("hello\n needs \nneedsx\n"), func(string) { shown++ })
 	if shown != 1 {
 		t.Fatalf("shown %d times, want 1", shown)
 	}

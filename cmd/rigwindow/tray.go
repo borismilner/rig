@@ -169,6 +169,9 @@ func runTraySupervisor(sup *supervisor) {
 		setEmit(recountAsks)
 		go watchNotes()
 
+		// plan/11 requirement 5: a program bringing its own pane forward.
+		go watchPanes(paneWait, sup.showPane, nil)
+
 		go pollEstate(sup)
 		go watchToasts(&toastWatcher{
 			spawn: spawnToasts, fallback: notifyDesktop, closeDesktop: closeDesktop,

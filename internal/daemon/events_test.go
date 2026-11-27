@@ -122,6 +122,37 @@ func TestWhoMayWaitOnWhat(t *testing.T) {
 	}
 }
 
+// plan/11 requirement 5: a program's <id>.pane.show reaches a caller that
+// may not wait on the program's kinds, as rig's pane.show sourced to the
+// program. Another kind that merely ends in pane.show is not repeated.
+func TestAPaneShowIsRepeatedUnderRigsKindWithItsSource(t *testing.T) {
+	sock, _ := upDaemon(t, nil)
+	scan := eventProgram(t, sock, "scan", "scan.pane.show", "scan.other.pane.show")
+	term := dial(t, sock)
+	ctx := ctx5(t)
+
+	var first registryv1.EventsWaitResponse
+	if err := term.Call(ctx, "rig.events.wait", &registryv1.EventsWaitRequest{Kinds: []string{"pane.show"}}, &first); err != nil {
+		t.Fatalf("waiting on pane.show: %v", err)
+	}
+	for _, kind := range []string{"scan.other.pane.show", "scan.pane.show"} {
+		if err := scan.Call(ctx, "rig.events.publish", &registryv1.EventsPublishRequest{Kind: kind, PayloadJson: `{}`}, &registryv1.EventsPublishResponse{}); err != nil {
+			t.Fatalf("publishing %s: %v", kind, err)
+		}
+	}
+	var got registryv1.EventsWaitResponse
+	if err := term.Call(ctx, "rig.events.wait", &registryv1.EventsWaitRequest{
+		After: first.GetLatest(), Epoch: first.GetEpoch(), Kinds: []string{"pane.show"}, TimeoutMs: 2000,
+	}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if evs := got.GetEvents(); len(evs) != 1 || evs[0].GetKind() != "pane.show" || evs[0].GetSource() != "scan" {
+		t.Fatalf("want one pane.show from scan, got %v", evs)
+	}
+	err := scan.Call(ctx, "rig.events.publish", &registryv1.EventsPublishRequest{Kind: "pane.show"}, &registryv1.EventsPublishResponse{})
+	wantCode(t, err, rigv1.Code_CODE_DENIED, "a program publishing rig's pane.show itself")
+}
+
 // The first kind with a user: a hand change wakes a waiter on hand.*.
 func TestAHandChangeWakesAWaiterOnTheBus(t *testing.T) {
 	sock, d := upDaemon(t, nil)

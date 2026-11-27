@@ -21,6 +21,10 @@ var RigEventRoots = map[string]bool{
 	"shared": true,
 	// plan/55 slice 3: the board posts panel.changed and panel.acted.
 	"panel": true,
+	// plan/11 requirement 5: rig posts pane.show, sourced to the program
+	// that published <its id>.pane.show, so the window can bring that
+	// program's pane forward without a subscribe grant on every program.
+	"pane": true,
 	// Filesystem watches publish rig.watch.<id>.*.
 	"rig": true,
 }

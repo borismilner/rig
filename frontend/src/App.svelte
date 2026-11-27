@@ -272,6 +272,17 @@
     mainTab = "needs";
   }
 
+  // plan/11 requirement 5: a program brought its own pane forward (the
+  // tray's "pane <id>"). Whatever is open gives way, as for Needs you.
+  async function takePane() {
+    const id = await RigService.TakePane();
+    if (!id) return;
+    settingsOpen = false;
+    cardFor = null;
+    noteFor = null;
+    pick(id);
+  }
+
   async function answerNote(
     id: string,
     reply: string,
@@ -545,6 +556,8 @@
     const unboard = Events.On("rig:board", () => void loadBoard());
     void takeNeeds();
     const unneeds = Events.On("rig:needs", () => void takeNeeds());
+    void takePane();
+    const unpane = Events.On("rig:pane", () => void takePane());
     RigService.Build()
       .then((b) => (build = b as Record<string, string>))
       .catch(() => (build = null));
@@ -559,6 +572,7 @@
       unnotes();
       unboard();
       unneeds();
+      unpane();
       document.removeEventListener("visibilitychange", onvisibility);
     };
   });

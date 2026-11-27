@@ -46,6 +46,8 @@ type windowProcess interface {
 	stop()
 	// needs asks the window to show Needs you (plan/55 requirement 25).
 	needs()
+	// pane asks the window to show one program's pane (plan/11 req 5).
+	pane(program string)
 }
 
 // spawnFunc starts one window process. exited closes when that process has
@@ -101,6 +103,21 @@ func (s *supervisor) showNeeds() {
 	}
 	if p != nil {
 		p.needs()
+	}
+}
+
+// showPane brings one program's pane forward (pane.go). Like showNeeds it
+// never closes: an open window is asked, and with none one is started.
+func (s *supervisor) showPane(program string) {
+	s.mu.Lock()
+	p := s.proc
+	if p == nil {
+		p = s.startLocked()
+	} else {
+		s.mu.Unlock()
+	}
+	if p != nil {
+		p.pane(program)
 	}
 }
 
@@ -179,6 +196,11 @@ func (w windowChild) stop() { w.Stop(stopGrace) }
 // write fail, and the tray has nothing to do about that: its watcher is
 // about to retitle the menu.
 func (w windowChild) needs() { _, _ = io.WriteString(w.in, needsLine+"\n") }
+
+// pane writes "pane <program>", the same way and for the same reasons.
+func (w windowChild) pane(program string) {
+	_, _ = io.WriteString(w.in, paneLine+" "+program+"\n")
+}
 
 // selfExecutable is the path this process runs from, made usable after an
 // install replaced the file underneath it. /proc/self/exe then reads

@@ -13,6 +13,7 @@ import (
 type fakeWindow struct {
 	stops  int
 	asked  int
+	panes  []string
 	exited chan struct{}
 	once   sync.Once
 }
@@ -20,6 +21,8 @@ type fakeWindow struct {
 func (f *fakeWindow) stop() { f.stops++ }
 
 func (f *fakeWindow) needs() { f.asked++ }
+
+func (f *fakeWindow) pane(program string) { f.panes = append(f.panes, program) }
 
 // exit ends the fake window, once however often it is asked.
 func (f *fakeWindow) exit() { f.once.Do(func() { close(f.exited) }) }
