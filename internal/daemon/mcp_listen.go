@@ -114,6 +114,9 @@ func (d *Daemon) serveMCPConn(ctx context.Context, nc net.Conn) {
 	defer d.presence.leave(occ)
 	// G4: a grant lives no longer than the session that asked for it.
 	defer d.hand.dropGrant(occ)
+	// And a run it asked for, which is owned by the session for the same
+	// reason: each tool call is its own connection (see handOwner).
+	defer d.hand.drop(occ)
 
 	caller := &mcpCaller{Daemon: d, occ: occ, who: who, rider: &riderCursor{}}
 	server := mcpserver.New(meta.New(d.kernel, caller), who, d.version)

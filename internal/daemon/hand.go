@@ -514,6 +514,21 @@ func (h *handDesk) after(ctx context.Context, seq uint64, wait time.Duration) (*
 
 // serveHand dispatches the hand verbs through one arm of the daemon's
 // switch.
+// handOwner is who a run, and the strip's place, belong to: the caller's
+// tenancy of a seat, as a grant's is. On the wire that is one per connection,
+// so nothing changes there. On the agent door every tool call is its own
+// in-memory connection, thrown away when the call returns, so a run owned by
+// the connection could never be stepped or released by the next call and was
+// never dropped either: on 2026-12-01 a hand_request run stayed DRIVING after
+// hand_release until `rig hand stop`. The occupancy is the MCP session's, and
+// the session drops it when it ends.
+func handOwner(c *conn) any {
+	if c.occ != nil {
+		return c.occ
+	}
+	return c
+}
+
 func (d *Daemon) serveHand(ctx context.Context, c *conn, f *rigv1.Frame, command string) {
 	var (
 		st  *registryv1.HandState
@@ -540,11 +555,11 @@ func (d *Daemon) serveHand(ctx context.Context, c *conn, f *rigv1.Frame, command
 		if req.GetHasPoint() {
 			pt = &handPoint{req.GetX(), req.GetY()}
 		}
-		if st, err = d.hand.step(ctx, c, clip(req.GetActivity()), clip(req.GetNote()), pt); err == nil {
+		if st, err = d.hand.step(ctx, handOwner(c), clip(req.GetActivity()), clip(req.GetNote()), pt); err == nil {
 			c.reply(f.GetStreamId(), &registryv1.HandStepResponse{State: st})
 		}
 	case "hand.release":
-		c.reply(f.GetStreamId(), &registryv1.HandReleaseResponse{State: d.hand.release(c)})
+		c.reply(f.GetStreamId(), &registryv1.HandReleaseResponse{State: d.hand.release(handOwner(c))})
 	case "hand.wait":
 		var req registryv1.HandWaitRequest
 		if !unmarshalOr(c, f, command, &req) {
@@ -600,7 +615,7 @@ func (d *Daemon) serveHandStrip(c *conn, f *rigv1.Frame, command string) {
 		c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "rig.hand.strip: the strip has a width and a height")
 		return
 	}
-	st := d.hand.placed(c, handRect{req.GetX(), req.GetY(), req.GetWidth(), req.GetHeight()})
+	st := d.hand.placed(handOwner(c), handRect{req.GetX(), req.GetY(), req.GetWidth(), req.GetHeight()})
 	c.reply(f.GetStreamId(), &registryv1.HandStripResponse{State: st})
 }
 
@@ -626,7 +641,7 @@ func (d *Daemon) serveHandRequest(ctx context.Context, c *conn, req *registryv1.
 	if c.name() == "righand" && req.GetOnBehalfOf() != "" {
 		seat = req.GetOnBehalfOf()
 	}
-	run, err := d.hand.ask(c, holder, seat, clip(req.GetReason()), window)
+	run, err := d.hand.ask(handOwner(c), holder, seat, clip(req.GetReason()), window)
 	if err != nil {
 		return nil, err
 	}

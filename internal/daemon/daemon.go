@@ -742,7 +742,7 @@ func (d *Daemon) handle(ctx context.Context, nc net.Conn) {
 		d.presence.leave(c.occ)
 		// A run dies with the connection that asked for it, so a program
 		// that crashed mid-run never leaves the strip up or the desktop held.
-		d.hand.drop(c)
+		d.hand.drop(handOwner(c))
 		d.resyncMCP(ctx)
 		if n := c.name(); n != "" {
 			d.mu.Lock()
