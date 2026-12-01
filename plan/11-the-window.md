@@ -427,8 +427,12 @@ built and measured: `design/visual-system.html`, engine at `design/theme.js`.
     `--unasked`, and that window is shown but never focused, on start or on
     a later `pane` line. A click on the tray and "Needs you" still focus.
     With the window already up, the measured behaviour was already right:
-    showing it did not move focus. Installed at ac9e28d; not yet seen live,
-    because the tray must restart first.
+    showing it did not move focus. **Seen live at ac9e28d, 2026-12-01: NOT
+    ENOUGH.** With the window closed, a deskscan import started `rigwindow
+    --window --unasked`; rig never called Focus, yet the window mapped
+    focused (capture_list focused=true). GNOME gives a new native Wayland
+    window the keyboard on map by itself, so skipping Focus covers only the
+    already-open case. Open: how a program-opened window maps unfocused.
 
     ✅ ⛔ **BUILT, DEPLOYED AND DEMONSTRATED THE SAME MORNING. THE TABLE ROW
     ABOVE THAT SAYS THE CLOSE HOOK IS `[read it]`, NEVER EXERCISED, IS NOW
