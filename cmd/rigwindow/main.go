@@ -48,6 +48,7 @@ var background = application.NewRGB(0x12, 0x1a, 0x23)
 func main() {
 	showVersion := flag.Bool("version", false, "print every version this build carries and exit")
 	window := flag.Bool("window", false, "be the window rather than the tray (the tray starts this itself)")
+	unasked := flag.Bool("unasked", false, "with --window: a program opened it, not a click, so it does not take the keyboard")
 	toasts := flag.Bool("toasts", false, "be the toast renderer (the tray starts this itself)")
 	after := flag.String("after", "0", "with --toasts: draw the toasts after this cursor")
 	strip := flag.Bool("strip", false, "be the HANDS OFF strip (the tray starts this itself)")
@@ -76,7 +77,7 @@ func main() {
 		return
 	}
 	if *window {
-		if err := runWindow(); err != nil {
+		if err := runWindow(*unasked); err != nil {
 			fmt.Fprintln(os.Stderr, "rigwindow: "+err.Error())
 			os.Exit(1)
 		}
@@ -103,7 +104,11 @@ func runTray() {
 // unregisterWindow calling a.destroy()), which is exactly the exit wanted.
 // The tray is another process, so nothing here can take the icon down
 // (section 11 requirement 4).
-func runWindow() error {
+//
+// unasked is a window a program opened (a pane.show) rather than Boris: it
+// is shown but never focused, by rig or by its pane events, so typing meant
+// for another window does not run into a program's keyboard shortcuts.
+func runWindow(unasked bool) error {
 	app := application.New(application.Options{
 		Name:        "rig",
 		Description: "The platform every in-house program runs on",
@@ -156,7 +161,10 @@ func runWindow() error {
 	})
 
 	// In front, not merely on screen: this process exists because he clicked.
-	win.Focus()
+	// Not when a program opened it: the keyboard stays where he is typing.
+	if !unasked {
+		win.Focus()
+	}
 
 	// Requirement 7: a notification lands in the panel as it is filed.
 	setEmit(func() { app.Event.Emit(notesEvent) })
@@ -170,7 +178,11 @@ func runWindow() error {
 	go readTray(os.Stdin, func(event string) {
 		win.UnMinimise()
 		win.Show()
-		win.Focus()
+		// Needs you comes from his click on the tray; a pane comes from a
+		// program, so it is shown and left without the keyboard.
+		if event != paneEvent {
+			win.Focus()
+		}
 		app.Event.Emit(event)
 	})
 

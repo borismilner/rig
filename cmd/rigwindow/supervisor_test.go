@@ -16,6 +16,8 @@ type fakeWindow struct {
 	panes  []string
 	exited chan struct{}
 	once   sync.Once
+	// unasked is how it was started: by a program (true) or a click.
+	unasked bool
 }
 
 func (f *fakeWindow) stop() { f.stops++ }
@@ -48,13 +50,13 @@ func newFakeSpawner(t *testing.T, fail error) *fakeSpawner {
 	return f
 }
 
-func (f *fakeSpawner) spawn() (windowProcess, <-chan struct{}, error) {
+func (f *fakeSpawner) spawn(unasked bool) (windowProcess, <-chan struct{}, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
 		return nil, nil, f.fail
 	}
-	w := &fakeWindow{exited: make(chan struct{})}
+	w := &fakeWindow{exited: make(chan struct{}), unasked: unasked}
 	f.started = append(f.started, w)
 	return w, w.exited, nil
 }

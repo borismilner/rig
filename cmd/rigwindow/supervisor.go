@@ -51,8 +51,9 @@ type windowProcess interface {
 }
 
 // spawnFunc starts one window process. exited closes when that process has
-// ended, however it ended: a close, a crash, a stop.
-type spawnFunc func() (proc windowProcess, exited <-chan struct{}, err error)
+// ended, however it ended: a close, a crash, a stop. unasked is a window a
+// program opened rather than Boris: it comes up without the keyboard.
+type spawnFunc func(unasked bool) (proc windowProcess, exited <-chan struct{}, err error)
 
 // supervisor is the tray's knowledge of the window: a process that exists
 // while the window is on screen and does not otherwise.
@@ -87,7 +88,7 @@ func (s *supervisor) toggle() {
 		p.stop()
 		return
 	}
-	s.startLocked()
+	s.startLocked(false)
 }
 
 // showNeeds is the gesture while something waits on him (plan/55
@@ -97,7 +98,7 @@ func (s *supervisor) showNeeds() {
 	s.mu.Lock()
 	p := s.proc
 	if p == nil {
-		p = s.startLocked()
+		p = s.startLocked(false)
 	} else {
 		s.mu.Unlock()
 	}
@@ -112,7 +113,10 @@ func (s *supervisor) showPane(program string) {
 	s.mu.Lock()
 	p := s.proc
 	if p == nil {
-		p = s.startLocked()
+		// Nobody clicked: the window opens without the keyboard, so what
+		// Boris is typing elsewhere does not land in the pane (a stray
+		// Delete there is the likely loss of four deskscan scans, 2026-12-01).
+		p = s.startLocked(true)
 	} else {
 		s.mu.Unlock()
 	}
@@ -123,8 +127,8 @@ func (s *supervisor) showPane(program string) {
 
 // startLocked spawns the window with s.mu held, and releases it. It
 // returns the new process, or nil when the window would not start.
-func (s *supervisor) startLocked() windowProcess {
-	proc, exited, err := s.spawn()
+func (s *supervisor) startLocked(unasked bool) windowProcess {
+	proc, exited, err := s.spawn(unasked)
 	if err != nil {
 		s.mu.Unlock()
 		// The tray stays. A window that will not start is a fact for the
@@ -150,13 +154,17 @@ func (s *supervisor) startLocked() windowProcess {
 // spawnWindow runs this same binary again with --window. Same binary on
 // purpose: one install, one unit, one version stamp, and the child reads the
 // same XDG_RUNTIME_DIR as the tray so it reaches the same estate.
-func spawnWindow() (windowProcess, <-chan struct{}, error) {
+func spawnWindow(unasked bool) (windowProcess, <-chan struct{}, error) {
 	exe, err := selfExecutable()
 	if err != nil {
 		return nil, nil, err
 	}
+	args := []string{"--window"}
+	if unasked {
+		args = append(args, "--unasked")
+	}
 	//rig:allow nocontextfree: the window child lives until the user closes it, so its end is the exit channel rather than a deadline
-	cmd := exec.CommandContext(context.Background(), exe, "--window")
+	cmd := exec.CommandContext(context.Background(), exe, args...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	// The tray's one line to the window: "needs" (requirement 25). A pipe
 	// the window reads, so asking it to show a tab needs no protocol of

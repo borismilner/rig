@@ -109,4 +109,31 @@ func TestShowPaneStartsOrAsksAndNeverCloses(t *testing.T) {
 	if w.stops != 0 || strings.Join(w.panes, ",") != "deskscan,ledger" {
 		t.Fatalf("stops %d panes %v", w.stops, w.panes)
 	}
+	// A program opened it, so it comes up without the keyboard (typing
+	// meant elsewhere deleted deskscan scans, 2026-12-01).
+	if !w.unasked {
+		t.Fatal("a window opened for a pane was started as if he clicked")
+	}
+}
+
+// A click opens a window that takes the keyboard, as before.
+func TestAClickOpensAWindowThatTakesTheKeyboard(t *testing.T) {
+	f := newFakeSpawner(t, nil)
+	s := newSupervisor(f.spawn, func(string) {})
+	s.toggle()
+	s.mu.Lock()
+	p := s.proc
+	s.mu.Unlock()
+	p.stop()
+	f.mu.Lock()
+	clicked := f.started[0]
+	f.mu.Unlock()
+	clicked.exit()
+	waitUntil(t, func() bool { return !s.open() })
+	s.showNeeds()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.started) != 2 || f.started[0].unasked || f.started[1].unasked {
+		t.Fatalf("a click or Needs you started a window without the keyboard: %d started", len(f.started))
+	}
 }
