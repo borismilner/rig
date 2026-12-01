@@ -1282,3 +1282,26 @@ work on rig"* - and this is that bar moved from the CLI to the window.
 so the first act is a design put to him rather than a screen built.
 
 ---
+
+## ⛔ A pane whose program is not running says so, and offers Start. Boris, 2026-12-01.
+
+Boris opened deskscan's pane and got *"deskscan is not serving its pane
+... The program is registered, so it is talking to Rig over the socket;
+it is the page that is missing."* None of that was true: deskscan was
+declared with `autostart: false`, rigd had restarted, and no process
+existed. The listing was the declaration kept from its last run, with
+that run's pane URL. He asked for the message to be fixed.
+
+| Program state | The pane shows |
+|---|---|
+| `down` (resident, no process) | "<id> is not running", why, and a Start button |
+| `atRest` (on call, not called yet) | "<id> is not running", on-call wording, Start |
+| registered, page does not load | the old "is not serving its pane" state |
+
+- Start calls the same `Supervise("start", id)` the program card uses;
+  rig's answer shows in a polite live line under the button.
+- The frame is keyed on the id AND the pane URL. A program takes a new
+  port on every start, so a restarted program gets a new frame instead
+  of keeping the dead URL's failure.
+- `?pane=down` is the gate's fixture for the new state, measured by
+  `make contrast-window` in both themes.

@@ -103,7 +103,10 @@
    * seat's to edit and the lines are reported rather than deleted here.
    */
   const params = new URLSearchParams(location.search);
-  const paneFixture = params.get("pane") === "1";
+  // ?pane=down is the same page with the program not running (section 54's
+  // `down`), so the gate measures the Start state as well as the unserved one.
+  const paneDown = params.get("pane") === "down";
+  const paneFixture = params.get("pane") === "1" || paneDown;
   const settingsFixture = params.get("settings") === "1";
   const cardFixture = params.get("card");
   const capsFixture = params.get("caps") === "1";
@@ -121,7 +124,13 @@
     capsFixture ||
     guideFixture;
 
-  let programs: Program[] = $state(fixture ? PROGRAMS : []);
+  let programs: Program[] = $state(
+    !fixture
+      ? []
+      : paneDown
+        ? PROGRAMS.map((p) => (p.id === "quarry" ? { ...p, down: true } : p))
+        : PROGRAMS,
+  );
   // What each supervised program is doing, from rig.health. Empty for an
   // estate that supervises nothing, and the card says so.
   let running: Running[] = $state(fixture ? RUNNING : []);

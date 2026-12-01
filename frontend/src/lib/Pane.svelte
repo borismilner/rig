@@ -21,6 +21,7 @@
      section 6's live push needs anyway. -->
 <script lang="ts">
   import type { Program } from "../../bindings/github.com/borismilner/rig/cmd/rigwindow/models.js";
+  import * as RigService from "../../bindings/github.com/borismilner/rig/cmd/rigwindow/rigservice.js";
   import { liveTokenSet, type Mode } from "./theme";
 
   interface Props {
@@ -145,17 +146,51 @@
   // flags under a frame that was still perfectly alive - which also stranded
   // the program's page in the previous theme, because the push below only fires
   // for a page that has said hello, and hello is said once per load.
-  let programId = $derived(program?.id ?? null);
+  // The frame's identity is the id AND the URL. A program picks a fresh port
+  // on every start, so a restart is a new page at a new address: keyed on the
+  // id alone, the flags below survived it and the frame kept the dead URL's
+  // failure. Still a string, so the 3s poll does not re-run anything.
+  let frameKey = $derived(program ? `${program.id} ${program.paneUrl}` : null);
+
+  // No process behind the listing (section 54): `down` for a resident program,
+  // `atRest` for an on-call one. The pane URL is the one kept from its last
+  // run, so there is no page to wait for and no frame worth drawing. Saying
+  // "nothing answered there" instead sent Boris looking for a broken page on
+  // 2026-12-01, when the program had simply never been started.
+  let notRunning = $derived(!!program && (program.down || program.atRest));
+
+  let starting = $state(false);
+  let startSaid = $state("");
+  let startFailed = $state(false);
+
+  async function start(): Promise<void> {
+    if (!program) return;
+    const id = program.id;
+    starting = true;
+    startSaid = "";
+    startFailed = false;
+    try {
+      const r = await RigService.Supervise("start", id);
+      startSaid = `rig says ${id} is ${r.state ? r.state.replace("_", " ") : "stopped"}; its pane opens here when it registers.`;
+    } catch (e) {
+      startFailed = true;
+      startSaid = `Start refused: ${String(e)}`;
+    } finally {
+      starting = false;
+    }
+  }
 
   // The fixture's `settled` lands here rather than at the declaration above:
   // initialising a $state from a prop reads it non-reactively and Svelte warns
   // about exactly that. One assignment site, no warning, same result.
   $effect(() => {
-    programId;
+    frameKey;
     loaded = false;
     helloed = false;
     framedFocus = false;
     settled = paneFixture;
+    startSaid = "";
+    startFailed = false;
   });
 
   // The grace period exists so a program that is merely slow to answer does not
@@ -167,7 +202,7 @@
   let settled = $state(false);
 
   $effect(() => {
-    if (paneFixture || !programId || loaded) return;
+    if (paneFixture || !frameKey || loaded) return;
     const t = setTimeout(() => (settled = true), SETTLE_MS);
     return () => clearTimeout(t);
   });
@@ -194,7 +229,7 @@
   // clean. The product is unaffected: it runs webkit2gtk. Only the gate needed
   // telling.
   let unpainted = $derived(
-    !!program?.paneUrl && (paneFixture || (settled && !loaded)),
+    !!program?.paneUrl && !notRunning && (paneFixture || (settled && !loaded)),
   );
 
   // The theme is pushed on every change, not only on hello: section 6's live
@@ -242,11 +277,29 @@
   {:else if !program}
     <h2>{programs.length} registered</h2>
     <p class="lead">Pick one from the rail.</p>
+  {:else if program.paneUrl && notRunning}
+    <div class="unserved">
+      <h2>{program.id} is not running</h2>
+      <p class="lead">
+        {#if program.atRest}
+          It runs on call and nothing has called it since Rig started, so
+          there is no page to show yet.
+        {:else}
+          Rig knows it from its last run, but nothing started it this time,
+          so there is no page to show.
+        {/if}
+      </p>
+      <button class="act primary" disabled={starting} onclick={start}
+        >{starting ? "Starting…" : `Start ${program.id}`}</button
+      >
+      <p class="said" class:bad={startFailed} aria-live="polite">{startSaid}</p>
+    </div>
   {:else if program.paneUrl}
-    <!-- Keyed on the id so switching programs builds a new frame rather than
-         pointing the old one somewhere else, which would leave the previous
-         program's page in this frame's session history. -->
-    {#key program.id}
+    <!-- Keyed on the id and URL so switching programs, or the same program
+         coming back on a new port, builds a new frame rather than pointing
+         the old one somewhere else, which would leave the previous page in
+         this frame's session history. -->
+    {#key frameKey}
       <iframe
         bind:this={frame}
         src={paneSrc(program.paneUrl)}
@@ -335,6 +388,21 @@
 
   .unserved .lead {
     margin: 0;
+  }
+
+  .unserved .act {
+    margin-top: 1rem;
+  }
+
+  /* A fixed slot, so the result appearing does not move the button. */
+  .unserved .said {
+    min-height: 1.5em;
+    margin: 0.5rem 0 0;
+    font-size: var(--fs--1);
+    color: var(--fg-dim);
+  }
+  .unserved .said.bad {
+    color: var(--sem-bad);
   }
 
   /* The ring the shell could not draw in CSS in slice 1: :focus-within does not

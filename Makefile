@@ -495,6 +495,7 @@ contrast-window: contrast-selftest build-frontend ## Measure the shell's own pag
 	  node tools/contrast-audit.mjs \
 	    'http://127.0.0.1:$(CONTRAST_PORT)/index.html?fixture=1' \
 	    'http://127.0.0.1:$(CONTRAST_PORT)/index.html?pane=1' \
+	    'http://127.0.0.1:$(CONTRAST_PORT)/index.html?pane=down' \
 	    'http://127.0.0.1:$(CONTRAST_PORT)/index.html?dash=1' \
 	    'http://127.0.0.1:$(CONTRAST_PORT)/index.html?settings=1' \
 	    'http://127.0.0.1:$(CONTRAST_PORT)/index.html?notes=1' \
