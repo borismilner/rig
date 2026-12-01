@@ -108,6 +108,12 @@ type program struct {
 	proc     Process
 	lastExit *Exit
 
+	// leaving is the child rig last asked to stop, until it has ended. A
+	// relaunch waits for it: its connection still holds the program's name
+	// until it exits, and a new child that says hello first is refused and
+	// quarantined (deskscan, 2026-12-01).
+	leaving Process
+
 	// report is the last thing the program said about its own progress, and
 	// advanced is when its marker last MOVED. The difference between the two
 	// is the whole health definition: a report that repeats a marker is a
@@ -564,7 +570,7 @@ func (s *Supervisor) Restart(id string) error {
 		return nil
 	}
 	s.halt(p, now, TriggerManualRestart, ActorHuman, "a human asked for a restart")
-	s.launch(p, now)
+	s.relaunch(p, now)
 	return nil
 }
 
@@ -584,8 +590,51 @@ func (s *Supervisor) Reload(id string) error {
 		return nil
 	}
 	s.halt(p, now, TriggerBinaryChanged, ActorRig, "its binary changed on disk")
-	s.launch(p, now)
+	s.relaunch(p, now)
 	return nil
+}
+
+// relaunch is launch after a halt: the program is STARTING at once, and its
+// new child is spawned when the old one has ended, or after the stop grace
+// and a second if it never reports an end.
+func (s *Supervisor) relaunch(p *program, now time.Time) {
+	s.move(p, TriggerLaunch, now, "")
+	if p.state != StateStarting {
+		return
+	}
+	e, ok := p.leaving.(ender)
+	if !ok {
+		s.spawn(p, now)
+		return
+	}
+	select {
+	case <-e.Ended():
+		p.leaving = nil
+		s.spawn(p, now)
+		return
+	default:
+	}
+	old := p.leaving
+	wait := s.grace + time.Second
+	go func() {
+		t := time.NewTimer(wait)
+		defer t.Stop()
+		select {
+		case <-e.Ended():
+		case <-t.C:
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if p.leaving == old {
+			p.leaving = nil
+		}
+		// Stopped, restarted again or forgotten while it waited: the newer
+		// act owns the program now.
+		if s.programs[p.spec.ID] != p || p.state != StateStarting || p.proc != nil {
+			return
+		}
+		s.spawn(p, s.now())
+	}()
 }
 
 // EndRead ends a declare run of a resident that was stopped: back to the
@@ -659,6 +708,7 @@ func (s *Supervisor) stopChild(p *program) {
 	if p.proc != nil {
 		p.proc.Stop(s.grace)
 		s.dying = append(pruneEnded(s.dying), p.proc)
+		p.leaving = p.proc
 		p.proc = nil
 	}
 }
