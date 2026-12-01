@@ -420,6 +420,16 @@ built and measured: `design/visual-system.html`, engine at `design/theme.js`.
     `pane <id>` on its stdin; the page closes settings and cards and picks
     that pane. **Login, a unit restart and an idle tray still open nothing.**
 
+    ⛔ **AMENDED 2026-12-01: A WINDOW A PROGRAM OPENS DOES NOT TAKE THE
+    KEYBOARD.** Four deskscan scans went missing the day a scan opened the
+    pane while Boris typed elsewhere; the likely cause is his keys landing
+    in the pane's shortcuts. A `pane.show` with no window up starts it with
+    `--unasked`, and that window is shown but never focused, on start or on
+    a later `pane` line. A click on the tray and "Needs you" still focus.
+    With the window already up, the measured behaviour was already right:
+    showing it did not move focus. Installed at ac9e28d; not yet seen live,
+    because the tray must restart first.
+
     ✅ ⛔ **BUILT, DEPLOYED AND DEMONSTRATED THE SAME MORNING. THE TABLE ROW
     ABOVE THAT SAYS THE CLOSE HOOK IS `[read it]`, NEVER EXERCISED, IS NOW
     SUPERSEDED.** Boris: *"You can redeploy whenever you want."* `make

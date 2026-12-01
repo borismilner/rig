@@ -171,6 +171,18 @@ exit was matched to a program by id, so a restarted program's OLD child's exit
 was charged to the NEW child, which was forgotten while still running; and a
 child stopped just before shutdown was not waited for.
 
+**A restart waits for the old child, 2026-12-01.** Restart and Reload
+launched the new child while the old one still held its name, so the new
+hello was refused as already registered and the program was quarantined
+(deskscan, several times). Two rules close it. The supervisor spawns the
+new child only once the old process has ended, or after the stop grace
+plus a second (`relaunch`, `TestARestartWaitsForTheOldChildToEnd`). And a
+hello that waited for the name and found its own connection gone undoes
+its registration, because the close ran before there was anything to
+forget and the dead session otherwise held the name until rigd restarted
+(`TestAHelloWhoseConnectionWentLeavesTheNameFree`). Shown live: bursts of
+three `rig restart deskscan` 4 ms apart, HEALTHY each time, no refusal.
+
 **The tray shares the mechanism, not the policy.** Its window child goes
 through `supervise.StartCommand` (SIGTERM, SIGKILL after the grace, the reap)
 but keeps the whole session environment: section 18's allowlist would drop
