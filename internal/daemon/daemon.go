@@ -1062,6 +1062,23 @@ func (d *Daemon) serveHello(ctx context.Context, c *conn, f *rigv1.Frame) {
 	c.who.Store(who)
 	c.program.Store(req.GetProgram())
 	c.scoped.Store(true)
+	// A hello that waited in awaitRelease can outlive its connection: the
+	// child was stopped mid-wait, the close ran with nothing to forget, and
+	// the registration then went in for a dead session, holding the name
+	// until rigd restarted (deskscan, 2026-12-01). The close closes gone
+	// before it forgets, so a close that comes later than this check finds
+	// the registration and forgets it itself.
+	select {
+	case <-c.gone:
+		d.kernel.Deregister(who.SessionID)
+		d.mu.Lock()
+		if d.programs[req.GetProgram()] == c {
+			delete(d.programs, req.GetProgram())
+		}
+		d.mu.Unlock()
+		return
+	default:
+	}
 	d.log.Info("program registered",
 		"program", decl.Identity.ID, "version", decl.Identity.Version,
 		"coverage", decl.Coverage.String(), "commands", len(decl.Commands),
