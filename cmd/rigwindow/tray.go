@@ -111,6 +111,7 @@ func runTraySupervisor(sup *supervisor) {
 			}
 		}()
 		addSoundMenu()
+		addLocalViewMenu()
 		systray.AddSeparator()
 
 		// ⛔ THERE IS NO QUIT ROW, AND ITS ABSENCE IS THE REQUIREMENT.
