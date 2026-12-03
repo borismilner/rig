@@ -51,6 +51,18 @@ export type InternalGui = {
  * and an identity hue must not be mistaken for a status.
  */
 export const INTERNAL_GUIS: InternalGui[] = [
+  /* plan/11, Boris 2026-12-03: "Lets have the default view of `rig` to show
+   * my digest and not the dashboard - I can switch to the dashboard." First
+   * in the rail because it is where the window opens. Indigo and lilac are
+   * taken, so it wears steel, whose role is info: a digest is information,
+   * and steel is marked identity-safe in design/theme.js. */
+  {
+    id: "digest",
+    title: "My digest",
+    note: "d2d's digest and my-space, rendered fresh each time it opens",
+    hue: "steel",
+    icon: "M2 1h12v14H2zM3.5 2.5v11h9v-11zM5 4.5h6V6H5zM5 7.5h6V9H5zM5 10.5h4V12H5z",
+  },
   /* plan/55 requirement 28, Boris 2026-10-03: every capability of rig and of
    * each registered program, "kind of Swagger UI but for our needs". It is
    * rig's own surface, so it is an internal GUI and takes the free indigo.

@@ -113,7 +113,7 @@ func runWindow(unasked bool) error {
 		Name:        "rig",
 		Description: "The platform every in-house program runs on",
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler: withDigest(application.AssetFileServerFS(assets)),
 		},
 
 		// One service, and it is the only route to the daemon. The frontend

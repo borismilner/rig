@@ -53,6 +53,7 @@
   import StatusStrip from "./lib/StatusStrip.svelte";
   import Settings from "./lib/Settings.svelte";
   import Dashboard from "./lib/Dashboard.svelte";
+  import Digest from "./lib/Digest.svelte";
   import type { MainTab } from "./lib/Dashboard.svelte";
   import ProgramCard from "./lib/ProgramCard.svelte";
   import { INTERNAL_GUIS, internalGui } from "./lib/guis";
@@ -153,8 +154,10 @@
   // WHERE YOU ARE, as two pieces rather than one. `atHome` is not
   // `selected === null`: the dashboard is a destination in its own right, and
   // leaving a GUI for it must not forget which GUI you were in.
+  // The real window opens on the digest (plan/11, Boris 2026-12-03); the
+  // dashboard is Home. A fixture keeps the landing its gate was written for.
   let atHome = $state(
-    !(paneFixture || railFixture || capsFixture || guideFixture),
+    fixture && !(paneFixture || railFixture || capsFixture || guideFixture),
   );
   let selected: string | null = $state(
     capsFixture
@@ -165,7 +168,7 @@
           ? "quarry"
           : fixture
             ? "graft"
-            : null,
+            : "digest",
   );
   let lastRead = $state(fixture ? "09:53:41" : "");
 
@@ -635,6 +638,10 @@
           onpress={pressCard}
           now={notesFixture || boardFixture ? NOTES_NOW : undefined}
         />
+      </div>
+    {:else if gui?.id === "digest"}
+      <div class="pane bleed">
+        <Digest />
       </div>
     {:else if gui?.id === "capabilities"}
       <!-- An internal GUI draws its own layout and owns its scroll

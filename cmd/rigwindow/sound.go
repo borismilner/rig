@@ -30,16 +30,16 @@ var volumes = []uint32{25, 50, 75, 100}
 
 var menuSound *soundMenu
 
-// addSoundMenu adds the rows under the Do Not Disturb row and starts their
-// click handlers.
-func addSoundMenu() {
+// addSoundMenu adds the rows to the Settings submenu, under Do Not Disturb,
+// and starts their click handlers.
+func addSoundMenu(settings *systray.MenuItem) {
 	m := &soundMenu{
-		on:    systray.AddMenuItemCheckbox("Sounds", "toast sounds and reading aloud; off silences both", true),
+		on:    settings.AddSubMenuItemCheckbox("Sounds", "toast sounds and reading aloud; off silences both", true),
 		sound: map[registryv1.ToastSound]*systray.MenuItem{},
 		read:  map[registryv1.ReadAloud]*systray.MenuItem{},
 		level: map[uint32]*systray.MenuItem{},
 	}
-	parent := systray.AddMenuItem("Toast sound", "the sound a toast plays as it appears")
+	parent := settings.AddSubMenuItem("Toast sound", "the sound a toast plays as it appears")
 	for _, row := range []struct {
 		v     registryv1.ToastSound
 		title string
@@ -57,7 +57,7 @@ func addSoundMenu() {
 		}()
 	}
 	m.sound[registryv1.ToastSound_TOAST_SOUND_FILE].Hide() // until the daemon says it has one
-	parent = systray.AddMenuItem("Read toasts aloud", "how much of a toast is read aloud")
+	parent = settings.AddSubMenuItem("Read toasts aloud", "how much of a toast is read aloud")
 	for _, row := range []struct {
 		v     registryv1.ReadAloud
 		title string
@@ -74,7 +74,7 @@ func addSoundMenu() {
 			}
 		}()
 	}
-	parent = systray.AddMenuItem("Volume", "how loud the toast sound and the voice are")
+	parent = settings.AddSubMenuItem("Volume", "how loud the toast sound and the voice are")
 	for _, v := range volumes {
 		item := parent.AddSubMenuItemCheckbox(fmt.Sprintf("%d%%", v), "", false)
 		m.level[v] = item

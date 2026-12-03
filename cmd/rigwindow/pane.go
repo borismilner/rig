@@ -11,6 +11,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"time"
 
 	"github.com/borismilner/rig/client"
@@ -59,7 +61,11 @@ func watchPanes(wait paneWaiter, show func(program string), stop <-chan struct{}
 			continue
 		}
 		if primed {
-			for _, program := range panesToShow(resp.GetEvents(), time.Now()) {
+			now := time.Now()
+			for _, program := range panesToShow(resp.GetEvents(), now) {
+				// tools/scan-timing.sh: rigd's relay to this tray.
+				fmt.Fprintf(os.Stderr, "scan-timing source=rigwindow stage=relay program=%s age_ms=%d\n",
+					program, paneAge(resp.GetEvents(), program, now).Milliseconds())
 				show(program)
 			}
 		}
@@ -84,6 +90,17 @@ func panesToShow(events []*registryv1.Event, now time.Time) []string {
 		out = append(out, src)
 	}
 	return out
+}
+
+// paneAge is how old the newest pane.show from program is.
+func paneAge(events []*registryv1.Event, program string, now time.Time) time.Duration {
+	var newest int64
+	for _, ev := range events {
+		if ev.GetKind() == paneShowKind && ev.GetSource() == program && ev.GetAtUnixNano() > newest {
+			newest = ev.GetAtUnixNano()
+		}
+	}
+	return now.Sub(time.Unix(0, newest))
 }
 
 func paneWait(after, epoch uint64, timeout time.Duration) (*registryv1.EventsWaitResponse, error) {

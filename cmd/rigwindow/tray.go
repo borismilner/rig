@@ -100,7 +100,12 @@ func runTraySupervisor(sup *supervisor) {
 		menuWindow = systray.AddMenuItem(windowTitle(false), "Open or close the Rig window")
 		menuStatus = systray.AddMenuItem("Status panel (0)", "Open the panel; the count is active status updates")
 		menuStatus.Disable()
-		menuDND = systray.AddMenuItemCheckbox("Do Not Disturb", "toasts go to the record only; urgent ones still show", false)
+		addLocalViewMenu()
+		// Every setting under one row (plan/11, Boris 2026-12-03: "collect
+		// all settings under settings and not scattered in the main context
+		// menu"). What the top level keeps is what he opens or reads.
+		settings := systray.AddMenuItem("Settings", "Do Not Disturb, sounds and reading aloud")
+		menuDND = settings.AddSubMenuItemCheckbox("Do Not Disturb", "toasts go to the record only; urgent ones still show", false)
 		go func() {
 			for range menuDND.ClickedCh {
 				change := registryv1.DndChange_DND_CHANGE_ON
@@ -110,8 +115,7 @@ func runTraySupervisor(sup *supervisor) {
 				showDND(toastDND(change))
 			}
 		}()
-		addSoundMenu()
-		addLocalViewMenu()
+		addSoundMenu(settings)
 		systray.AddSeparator()
 
 		// ⛔ THERE IS NO QUIT ROW, AND ITS ABSENCE IS THE REQUIREMENT.

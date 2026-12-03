@@ -110,8 +110,10 @@ func (s *supervisor) showNeeds() {
 // showPane brings one program's pane forward (pane.go). Like showNeeds it
 // never closes: an open window is asked, and with none one is started.
 func (s *supervisor) showPane(program string) {
+	began := time.Now()
 	s.mu.Lock()
 	p := s.proc
+	cold := p == nil
 	if p == nil {
 		// Nobody clicked: the window opens without the keyboard, so what
 		// Boris is typing elsewhere does not land in the pane (a stray
@@ -123,6 +125,10 @@ func (s *supervisor) showPane(program string) {
 	if p != nil {
 		p.pane(program)
 	}
+	// tools/scan-timing.sh: cold is a new window process; its load shows as
+	// the gap to deskscan's stage=shown.
+	fmt.Fprintf(os.Stderr, "scan-timing source=rigwindow stage=window program=%s cold=%t spawn_ms=%d\n",
+		program, cold, time.Since(began).Milliseconds())
 }
 
 // startLocked spawns the window with s.mu held, and releases it. It

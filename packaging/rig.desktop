@@ -17,5 +17,8 @@ Categories=Development;
 Keywords=rig;estate;agents;records;
 StartupNotify=false
 # Matches the window the Wails app actually creates, so the launcher and the
-# running window are one entry in the dock rather than two.
-StartupWMClass=rigwindow
+# running window are one entry in the dock rather than two, and the dock draws
+# rig's icon instead of GNOME's gear. Wails v3 names the GTK application
+# org.wails.<Options.Name> (linux_cgo.go), and Wayland reports that as the app
+# id. It said rigwindow until 2026-12-03, which matched nothing (plan/11).
+StartupWMClass=org.wails.rig

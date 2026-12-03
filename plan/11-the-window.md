@@ -1319,3 +1319,52 @@ that run's pane URL. He asked for the message to be fixed.
   of keeping the dead URL's failure.
 - `?pane=down` is the gate's fixture for the new state, measured by
   `make contrast-window` in both themes.
+
+---
+
+## The dock icon, a Settings submenu, and the digest first. Boris, 2026-12-03.
+
+Boris, verbatim, with a screenshot of the dock showing GNOME's grey gear:
+*"when I open `rig` the taskbar icon is ugly, lets make it same as `rig`
+systray icon. Now about the systray icon, lets collect all settings under
+settings and not scattered in the main context menu. Lets have the default
+view of `rig` to show my digest and not the dashboard - I can switch to the
+dashboard."*
+
+| # | Requirement | How it is met |
+|---|---|---|
+| 1 | The open window's dock icon is rig's tray icon | GTK4 takes the icon from the desktop file matching the app id. Wails names the app `org.wails.rig`, and `rig.desktop` claimed `StartupWMClass=rigwindow`, so nothing matched and GNOME drew its fallback gear. The desktop file now names `org.wails.rig`; its icon is the production tray icon already |
+| 2 | The tray menu holds settings in ONE `Settings` submenu | Do Not Disturb, Sounds, Toast sound, Read toasts aloud and Volume move under it. Status rows, the window, Needs you, the status panel and the digest stay at the top level |
+| 3 | The window opens on his digest; the dashboard is one click away | An internal GUI, `digest` (requirement 16), first in the rail and the default destination. It shows d2d's local view (`~/me/d2d/tools/local-view.py --html`, rendered fresh on each show). Home still goes to the dashboard. A window a program opened (a pane, Needs you) still lands where that program asked |
+
+The digest GUI is the second fixed d2d path in rigwindow, beside the tray row
+of 2026-12-02. Backlog 0019 (a program declares its own tray entry) is where
+both stop being hard-coded.
+
+### Phone scan timing. Boris, 2026-12-03: *"Add all relevant metrics"*.
+
+He asked whether a native GUI would show a scan sent from the phone faster.
+Each hop now prints one `scan-timing` journal line; `tools/scan-timing.sh`
+lines them up.
+
+| Source | stage | Measures |
+|---|---|---|
+| pocket-inbox | `received` | `upload_ms`: the phone's upload, request start to file saved |
+| pocket-inbox | `import`, `handoff` | `rig up deskscan`, the import call, attempts |
+| deskscan | `import` | `phone_age_ms` (Tulip packed it, phone clock), read, decode, process, save, clipboard, total |
+| deskscan | `pane` | publishing `deskscan.pane.show` |
+| rigwindow | `relay`, `window` | rigd's relay to the tray; `cold=true` when a new window process starts |
+| deskscan | `shown` | `after_import_ms`: import done to the pane asking for the image |
+
+`[ran it]` 2026-12-03, a synthetic two-page 12 MP scan through `rig deskscan
+import` (the phone and Pocket not exercised):
+
+| | cold window | window open |
+|---|---|---|
+| deskscan's work (decode 0.2 s, process 0.4 s, save 0.4 s) | 1088 ms | 1017 ms |
+| relay to the tray | 0 ms | 0 ms |
+| import done to pane loading the image | 747 ms | 3 ms |
+
+So a native GUI could save part of 0.75 s and only when the window was
+closed; keeping a window process warm would save nearly all of it, and
+deskscan's own 1 s is the larger share either way.
