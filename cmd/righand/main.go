@@ -36,6 +36,19 @@ const id = "righand"
 
 var version = "dev"
 
+// date is the build's RFC 3339 stamp, set by the Makefile like version.
+var date = ""
+
+// shownVersion carries when the binary was built, so the version reads at a
+// glance (plan/11 requirement 10, Boris 2026-12-03).
+func shownVersion() string {
+	t, err := time.Parse(time.RFC3339, date)
+	if err != nil {
+		return version
+	}
+	return version + ", built " + t.Local().Format("02/01 15:04")
+}
+
 // maxScript bounds a script; AgentBox's longest showcase was under 4 KiB.
 const maxScript = 64 << 10
 
@@ -84,7 +97,7 @@ func (p *program) handle(method string, payload []byte) (proto.Message, error) {
 		if err := proto.Unmarshal(payload, &req); err != nil {
 			return nil, err
 		}
-		return &rigv1.PingResponse{Nonce: req.GetNonce(), Program: id, Version: version}, nil
+		return &rigv1.PingResponse{Nonce: req.GetNonce(), Program: id, Version: shownVersion()}, nil
 	}
 	var req rigv1.CallRequest
 	if err := proto.Unmarshal(payload, &req); err != nil {
@@ -330,7 +343,7 @@ func declaration() *rigv1.Declaration {
 	}
 	return &rigv1.Declaration{
 		Identity: &rigv1.Identity{
-			Id: id, Name: "Hand", Version: version, Icon: "hand",
+			Id: id, Name: "Hand", Version: shownVersion(), Icon: "hand",
 			Description: "Moves the pointer and presses keys on the desktop, as a person would.",
 		},
 		Coverage:     rigv1.Coverage_COVERAGE_PARTIAL,
