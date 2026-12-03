@@ -85,22 +85,21 @@ func runTraySupervisor(sup *supervisor) {
 		// Pre-daemon text, so the menu is never blank before the first poll
 		// answers. The window's OWN build stamp is the honest answer here:
 		// nothing has told us the daemon's yet.
-		menuVersion = systray.AddMenuItem("Rig "+version+" (window)", "the version this window was built at")
-		menuVersion.Disable()
+		menuVersion = systray.AddMenuItem("Rig "+version+builtLabel(date)+" (window)", "the version this window was built at")
+		rowEnabled(menuVersion, false)
 		menuEstate = systray.AddMenuItem("looking for a daemon", "which estate this tray is attached to")
-		menuEstate.Disable()
+		rowEnabled(menuEstate, false)
 		menuDetail = systray.AddMenuItem("", "what to do when the daemon is not answering")
-		menuDetail.Disable()
-		menuDetail.Hide()
+		rowEnabled(menuDetail, false)
+		rowShown(menuDetail, false)
 
 		systray.AddSeparator()
 		// Requirement 25: shown only while something waits on him.
 		menuNeeds = systray.AddMenuItem(needsTitle(0), "Open the window on Needs you")
-		menuNeeds.Hide()
+		rowShown(menuNeeds, false)
 		menuWindow = systray.AddMenuItem(windowTitle(false), "Open or close the Rig window")
 		menuStatus = systray.AddMenuItem("Status panel (0)", "Open the panel; the count is active status updates")
-		menuStatus.Disable()
-		addLocalViewMenu()
+		rowEnabled(menuStatus, false)
 		// Every setting under one row (plan/11, Boris 2026-12-03: "collect
 		// all settings under settings and not scattered in the main context
 		// menu"). What the top level keeps is what he opens or reads.
@@ -215,7 +214,7 @@ func retitleWindowItem(sup *supervisor) {
 	if menuWindow == nil {
 		return
 	}
-	menuWindow.SetTitle(windowTitle(sup.open()))
+	rowTitle(menuWindow, windowTitle(sup.open()))
 }
 
 // retitleStatusPanel shows the current notification count and only enables the
@@ -224,12 +223,12 @@ func retitleStatusPanel(count int, handActive bool) {
 	if menuStatus == nil {
 		return
 	}
-	menuStatus.SetTitle(fmt.Sprintf("Status panel (%d)", count))
+	rowTitle(menuStatus, fmt.Sprintf("Status panel (%d)", count))
 	if count > 0 || handActive {
-		menuStatus.Enable()
+		rowEnabled(menuStatus, true)
 		return
 	}
-	menuStatus.Disable()
+	rowEnabled(menuStatus, false)
 }
 
 // pollEstate keeps the icon AND the two fact rows honest for the life of the
@@ -319,16 +318,21 @@ func setFacts(est *registryv1.EstateResponse) {
 		// it is NOT rendered as a version. Same reasoning as decision 6.
 		v = "unknown"
 	}
-	menuVersion.SetTitle("Rig " + v)
-	menuVersion.SetTooltip("the version of the daemon this tray is attached to")
+	// The daemon reports no build time; when it is this window's own build,
+	// the window's stamp is the daemon's too.
+	if v == version {
+		v += builtLabel(date)
+	}
+	rowTitle(menuVersion, "Rig "+v)
+	rowTooltip(menuVersion, "the version of the daemon this tray is attached to")
 
 	name := est.GetName()
 	if name == "" {
 		// Unnamed reaches here only before the branch above quits the tray.
 		name = "unnamed"
 	}
-	menuEstate.SetTitle("estate: " + name)
-	menuEstate.SetTooltip("which estate this tray is attached to")
+	rowTitle(menuEstate, "estate: "+name)
+	rowTooltip(menuEstate, "which estate this tray is attached to")
 
 	// ⛔ THE RECOVERY IS AS LOAD-BEARING AS THE ALARM. A detail row left on
 	// screen after the daemon came back is a stale alarm, and one stale alarm
@@ -336,8 +340,8 @@ func setFacts(est *registryv1.EstateResponse) {
 	// it so the next outage is measured from ITS start.
 	detachedSince = time.Time{}
 	if menuDetail != nil {
-		menuDetail.SetTitle("")
-		menuDetail.Hide()
+		rowTitle(menuDetail, "")
+		rowShown(menuDetail, false)
 	}
 }
 
@@ -348,8 +352,8 @@ func setDetached() {
 	if menuVersion == nil || menuEstate == nil {
 		return
 	}
-	menuVersion.SetTitle("Rig " + version + " (window)")
-	menuEstate.SetTitle("no daemon answering")
+	rowTitle(menuVersion, "Rig "+version+builtLabel(date)+" (window)")
+	rowTitle(menuEstate, "no daemon answering")
 
 	if detachedSince.IsZero() {
 		detachedSince = time.Now()
@@ -362,11 +366,11 @@ func setDetached() {
 	// one line that fixes it, and the window cannot run it for him - starting
 	// a daemon is a decision, and section 28 keeps "replace what is deployed"
 	// and "decide to deploy" apart deliberately.
-	menuDetail.SetTitle(fmt.Sprintf("down for %s - systemctl --user start rigd.service",
+	rowTitle(menuDetail, fmt.Sprintf("down for %s - systemctl --user start rigd.service",
 		roundedSince(detachedSince)))
-	menuDetail.SetTooltip("the daemon has not answered since " +
+	rowTooltip(menuDetail, "the daemon has not answered since "+
 		detachedSince.Format("15:04:05"))
-	menuDetail.Show()
+	rowShown(menuDetail, true)
 }
 
 // roundedSince is how long ago something was, at a grain a person reads.
@@ -408,12 +412,12 @@ func setUnnamed() {
 	if menuEstate == nil {
 		return
 	}
-	menuEstate.SetTitle("estate: unnamed")
-	menuEstate.SetTooltip("the daemon is answering and reports no estate name")
+	rowTitle(menuEstate, "estate: unnamed")
+	rowTooltip(menuEstate, "the daemon is answering and reports no estate name")
 	detachedSince = time.Time{}
 	if menuDetail != nil {
-		menuDetail.SetTitle("")
-		menuDetail.Hide()
+		rowTitle(menuDetail, "")
+		rowShown(menuDetail, false)
 	}
 }
 

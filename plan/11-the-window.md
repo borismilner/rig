@@ -1368,3 +1368,42 @@ import` (the phone and Pocket not exercised):
 So a native GUI could save part of 0.75 s and only when the window was
 closed; keeping a window process warm would save nearly all of it, and
 deskscan's own 1 s is the larger share either way.
+
+## Digests, the rail's top, the tray, times and versions. Boris, 2026-12-03, second round.
+
+Verbatim, the same evening, after using the first build: *"I should be able
+to switch among the different digests available, currently I beleive we
+have both my digest and my Mom's digest."* / *"Versions like `a1fdc95-dirty`
+are not very helpful - versions should at least show when they were last
+built so they are informational to the eye."* / *"Since now the digests are
+default view we don't need this option in the sys-tray."* / *"Currently when
+I click settings in the systray icon it expands and collapses right away
+which is a bad UX."* / *"I want all timestamps to be 24h and not AM/PM"* /
+*"If the digest changes it should be auto-detected instead of having me
+clicked read-again."* / *"The default view should have the top-most icon,
+currently it's the dashboard which is confusing since the dashboard is not
+the default view."*
+
+| # | Requirement |
+|---|---|
+| 4 | The digest GUI switches between every digest there is: his (`status/space.json` + `digest.json`) and his mother's (`status/space-mom.json`) |
+| 5 | A digest whose source changes re-renders by itself; no Read again needed |
+| 6 | The default view's rail icon is the top-most; the dashboard sits below it |
+| 7 | The tray's "Open my digest" row goes: the window is the digest now |
+| 8 | The tray's Settings must open and stay open on a click |
+| 9 | ⛔ Every time of day shown anywhere is 24-hour. No AM/PM, in rig or a program's pane |
+| 10 | ⛔ A version shown to him carries when it was built, so it reads at a glance |
+
+The Chrome crash he reported the same evening (apport, SIGTRAP, 22:39:04) was
+rig's doing: the tray row of requirement 7 started Chrome inside
+`rigwindow.service`'s cgroup, and restarting the service killed it. A program
+rig supervises must start a desktop application in its own systemd scope.
+
+**State, 2026-12-03 23:10.** 4-9 are built and seen live. 10 is built for
+rig (the strip and the tray say *"built DD/MM HH:MM"*) and NOT for the
+programs: rigged's Makefile stamps a bare `git describe` and holds another
+seat's staged change, so it was left alone. Requirement 8's cause was
+measured, not guessed: fyne.io/systray emits `LayoutUpdated` on every
+`SetTitle` and `Check`, changed or not, and the tray's polls sent 64 of them
+in 10 s; GNOME closes an open submenu on each. `cmd/rigwindow/trayitem.go`
+writes a row only when its value moves, and the count fell to 1 in 12 s.

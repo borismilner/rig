@@ -87,6 +87,6 @@ export function hhmm(at: string): string {
   return t.toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   });
 }

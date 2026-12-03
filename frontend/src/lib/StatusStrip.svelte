@@ -3,6 +3,7 @@
      rail whose daemon died. Healthy is the absence of colour (section 11), so
      connected is a hollow ring and only trouble gets a hue. -->
 <script lang="ts">
+  import { builtAt } from "./estate";
   interface Props {
     connected: boolean;
     socket: string;
@@ -25,7 +26,10 @@
   </span>
   <span class="sock" title={socket}>{socket}</span>
   <span class="r">
-    {#if build}{build.version} {build.wire}{/if}
+    {#if build}{build.version}
+      {build.wire}{#if builtAt(build.built)}&nbsp;&middot; {builtAt(
+          build.built,
+        )}{/if}{/if}
     {#if lastRead}&nbsp;&middot; read {lastRead}{/if}
   </span>
 </footer>

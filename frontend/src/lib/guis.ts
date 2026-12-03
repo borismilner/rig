@@ -58,8 +58,8 @@ export const INTERNAL_GUIS: InternalGui[] = [
    * and steel is marked identity-safe in design/theme.js. */
   {
     id: "digest",
-    title: "My digest",
-    note: "d2d's digest and my-space, rendered fresh each time it opens",
+    title: "Digests",
+    note: "d2d's digests, mine and Mom's, re-rendered when they change",
     hue: "steel",
     icon: "M2 1h12v14H2zM3.5 2.5v11h9v-11zM5 4.5h6V6H5zM5 7.5h6V9H5zM5 10.5h4V12H5z",
   },

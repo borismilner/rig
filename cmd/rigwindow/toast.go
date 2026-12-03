@@ -764,10 +764,10 @@ func showDND(resp *registryv1.ToastDndResponse) {
 		return
 	}
 	if resp.GetOn() {
-		menuDND.Check()
-		menuDND.SetTitle(fmt.Sprintf("Do Not Disturb (%d held)", resp.GetSuppressed()))
+		rowChecked(menuDND, true)
+		rowTitle(menuDND, fmt.Sprintf("Do Not Disturb (%d held)", resp.GetSuppressed()))
 	} else {
-		menuDND.Uncheck()
-		menuDND.SetTitle("Do Not Disturb")
+		rowChecked(menuDND, false)
+		rowTitle(menuDND, "Do Not Disturb")
 	}
 }

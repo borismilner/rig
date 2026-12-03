@@ -73,13 +73,12 @@
   let { entries, selected, atHome, onselect, onhome, onsettings }: Props =
     $props();
 
-  // Measured, not guessed. The notch slides to the selected marker, and the
-  // rail's top offset depends on the home mark's height and the rail's
-  // padding - both token-driven, so a hard-coded offset goes wrong the first
-  // time the density knob moves.
-  const MARK_H = 44;
+  // Measured, not guessed. The notch slides to the selected marker's own
+  // offset, so the density knob and the order of marks above it cannot put
+  // it on the wrong row.
   let marks: HTMLButtonElement[] = $state([]);
-  let railTop = $derived(marks[0]?.offsetTop ?? 0);
+  // The window's default view, drawn above the dashboard mark.
+  let lead = $derived(entries[0]?.id === "digest");
   let index = $derived(
     atHome ? -1 : entries.findIndex((p) => p.id === selected),
   );
@@ -100,10 +99,41 @@
   }
 </script>
 
+{#snippet mark(p: RailEntry, i: number)}
+  <button
+    class="mark"
+    class:hued={!!p.hue}
+    bind:this={marks[i]}
+    aria-current={!atHome && p.id === selected}
+    aria-label={p.title}
+    onclick={() => onselect(p.id)}
+    {onkeydown}
+    style={p.hue ? `--mhue: var(--h-${p.hue})` : undefined}
+  >
+    {#if p.icon}
+      <span class="ico art">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d={p.icon} />
+        </svg>
+      </span>
+    {:else if p.art}
+      <span class="ico art prog"><ProgramIcon node={p.art} /></span>
+    {:else}
+      <span class="ico">{p.glyph}</span>
+    {/if}
+    <span class="tip" aria-hidden="true">{p.title}</span>
+  </button>
+{/snippet}
+
 <nav class="rail" aria-label="Rig">
   <!-- The home mark is a figure rather than two letters, because two letters
        are already what an entry looks like and one more would read as another
        GUI rather than as the way out of all of them. -->
+  <!-- The default view sits at the very top (Boris, 2026-12-03: "The
+       default view should have the top-most icon"). The window opens on the
+       digest, so its entry leads and the dashboard mark follows it. -->
+  {#if lead}{@render mark(entries[0], 0)}{/if}
+
   <button
     class="home"
     aria-current={atHome}
@@ -122,35 +152,13 @@
   <span class="sep" aria-hidden="true"></span>
 
   {#each entries as p, i (p.id)}
-    <button
-      class="mark"
-      class:hued={!!p.hue}
-      bind:this={marks[i]}
-      aria-current={!atHome && p.id === selected}
-      aria-label={p.title}
-      onclick={() => onselect(p.id)}
-      {onkeydown}
-      style={p.hue ? `--mhue: var(--h-${p.hue})` : undefined}
-    >
-      {#if p.icon}
-        <span class="ico art">
-          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-            <path d={p.icon} />
-          </svg>
-        </span>
-      {:else if p.art}
-        <span class="ico art prog"><ProgramIcon node={p.art} /></span>
-      {:else}
-        <span class="ico">{p.glyph}</span>
-      {/if}
-      <span class="tip" aria-hidden="true">{p.title}</span>
-    </button>
+    {#if !(lead && i === 0)}{@render mark(p, i)}{/if}
   {/each}
 
   {#if index >= 0}
     <span
       class="notch"
-      style={`translate: 0 ${railTop + index * MARK_H}px; ${
+      style={`translate: 0 ${marks[index]?.offsetTop ?? 0}px; ${
         entries[index]?.hue ? `background: var(--h-${entries[index].hue})` : ""
       }`}
     ></span>

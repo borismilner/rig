@@ -386,12 +386,14 @@
       icon: g.icon,
       hue: g.hue,
     })),
-    ...programs.filter((p) => !!p.paneUrl).map((p) => ({
-      id: p.id,
-      title: `${p.name || p.id} ${p.version}`,
-      glyph: programGlyph(p.icon, p.id),
-      art: programIcon(p.icon) ?? undefined,
-    })),
+    ...programs
+      .filter((p) => !!p.paneUrl)
+      .map((p) => ({
+        id: p.id,
+        title: `${p.name || p.id} ${p.version}`,
+        glyph: programGlyph(p.icon, p.id),
+        art: programIcon(p.icon) ?? undefined,
+      })),
   ]);
 
   function goHome() {
@@ -475,7 +477,7 @@
   }
 
   function stamp(): string {
-    return new Date().toLocaleTimeString([], { hour12: false });
+    return new Date().toLocaleTimeString([], { hourCycle: "h23" });
   }
 
   // A poll, and it is a stopgap with a date on it rather than a design.

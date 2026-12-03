@@ -11,62 +11,72 @@ import (
 	"testing"
 )
 
-// stubDigest points the renderer at a temporary script and page.
-func stubDigest(t *testing.T, run func(ctx context.Context, script string) error) string {
+// stubDigest points the digest at a temporary d2d root and output directory.
+func stubDigest(t *testing.T, run func(ctx context.Context, root, person, out string) error) string {
 	t.Helper()
-	dir := t.TempDir()
-	script := filepath.Join(dir, "tools", "local-view.py")
-	page := filepath.Join(dir, "status", "local-view.html")
-	for _, p := range []string{script, page} {
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(script, []byte("#"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	root, out := t.TempDir(), t.TempDir()
 	oldPaths, oldRun := digestPaths, digestRun
-	digestPaths = func() (string, string, error) { return script, page, nil }
+	digestPaths = func() (string, string, error) { return root, out, nil }
 	digestRun = run
 	t.Cleanup(func() { digestPaths, digestRun = oldPaths, oldRun })
-	return page
+	return root
 }
 
-func TestDigestServesTheFreshRender(t *testing.T) {
-	var page string
-	page = stubDigest(t, func(context.Context, string) error {
-		return os.WriteFile(page, []byte("<p>fresh</p>"), 0o644)
-	})
-	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("asset")) })
-	h := withDigest(next)
-
+func get(h http.Handler, method, path string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/digest/?g=3", nil))
-	if got := rec.Body.String(); got != "<p>fresh</p>" {
-		t.Fatalf("body %q, want the rendered page", got)
-	}
-	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") {
-		t.Fatalf("CSP %q does not forbid script", csp)
-	}
+	h.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+	return rec
+}
 
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/index.html", nil))
-	if rec.Body.String() != "asset" {
+func TestDigestServesEachPersonFresh(t *testing.T) {
+	stubDigest(t, func(_ context.Context, _, person, out string) error {
+		return os.WriteFile(out, []byte("<p>"+person+"</p>"), 0o600)
+	})
+	h := withDigest(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("asset")) }))
+
+	for _, p := range []string{"owner", "mom"} {
+		rec := get(h, http.MethodGet, "/digest/"+p+"/?g=3")
+		if got := rec.Body.String(); got != "<p>"+p+"</p>" {
+			t.Fatalf("%s: body %q", p, got)
+		}
+		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") {
+			t.Fatalf("CSP %q does not forbid script", csp)
+		}
+	}
+	if get(h, http.MethodGet, "/index.html").Body.String() != "asset" {
 		t.Fatal("a path that is not the digest did not reach the asset server")
 	}
-
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/digest/", nil))
-	if rec.Code != http.StatusMethodNotAllowed {
+	for _, path := range []string{"/digest/../etc/", "/digest/someone/", "/digest/mom/other", "/digest/"} {
+		if rec := get(h, http.MethodGet, path); rec.Code != http.StatusNotFound {
+			t.Fatalf("%s answered %d, want 404", path, rec.Code)
+		}
+	}
+	if rec := get(h, http.MethodPost, "/digest/mom/"); rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST answered %d", rec.Code)
 	}
 }
 
+func TestDigestStampMovesWithTheSource(t *testing.T) {
+	root := stubDigest(t, func(context.Context, string, string, string) error { return nil })
+	h := withDigest(http.NotFoundHandler())
+	if got := get(h, http.MethodGet, "/digest/mom/stamp").Body.String(); got != "0" {
+		t.Fatalf("no source yet: stamp %q, want 0", got)
+	}
+	src := filepath.Join(root, "status", "space-mom.json")
+	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(h, http.MethodGet, "/digest/mom/stamp").Body.String(); got == "0" {
+		t.Fatal("the stamp did not move when the source appeared")
+	}
+}
+
 func TestDigestFailureIsSaidAndEscaped(t *testing.T) {
-	stubDigest(t, func(context.Context, string) error { return errors.New("<b>broken</b>") })
-	rec := httptest.NewRecorder()
-	withDigest(http.NotFoundHandler()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/digest/", nil))
-	body := rec.Body.String()
+	stubDigest(t, func(context.Context, string, string, string) error { return errors.New("<b>broken</b>") })
+	body := get(withDigest(http.NotFoundHandler()), http.MethodGet, "/digest/owner/").Body.String()
 	if !strings.Contains(body, "could not be rendered") || strings.Contains(body, "<b>broken") {
 		t.Fatalf("failure page %q", body)
 	}

@@ -56,7 +56,7 @@ func addSoundMenu(settings *systray.MenuItem) {
 			}
 		}()
 	}
-	m.sound[registryv1.ToastSound_TOAST_SOUND_FILE].Hide() // until the daemon says it has one
+	rowShown(m.sound[registryv1.ToastSound_TOAST_SOUND_FILE], false) // until the daemon says it has one
 	parent = settings.AddSubMenuItem("Read toasts aloud", "how much of a toast is read aloud")
 	for _, row := range []struct {
 		v     registryv1.ReadAloud
@@ -119,20 +119,20 @@ func (m *soundMenu) show(resp *registryv1.SoundResponse) {
 		return
 	}
 	if resp.GetMuted() {
-		m.on.Uncheck()
-		m.on.SetTitle("Sounds (off)")
+		rowChecked(m.on, false)
+		rowTitle(m.on, "Sounds (off)")
 	} else {
-		m.on.Check()
-		m.on.SetTitle("Sounds")
+		rowChecked(m.on, true)
+		rowTitle(m.on, "Sounds")
 	}
 	if resp.GetProblem() != "" {
-		m.on.SetTooltip("silent: " + resp.GetProblem())
+		rowTooltip(m.on, "silent: "+resp.GetProblem())
 	}
 	for v, item := range m.sound {
 		setChecked(item, v == resp.GetToastSound())
 	}
 	if resp.GetFileSet() {
-		m.sound[registryv1.ToastSound_TOAST_SOUND_FILE].Show()
+		rowShown(m.sound[registryv1.ToastSound_TOAST_SOUND_FILE], true)
 	}
 	for v, item := range m.read {
 		setChecked(item, v == resp.GetReadAloud())
@@ -142,10 +142,4 @@ func (m *soundMenu) show(resp *registryv1.SoundResponse) {
 	}
 }
 
-func setChecked(item *systray.MenuItem, on bool) {
-	if on {
-		item.Check()
-	} else {
-		item.Uncheck()
-	}
-}
+func setChecked(item *systray.MenuItem, on bool) { rowChecked(item, on) }

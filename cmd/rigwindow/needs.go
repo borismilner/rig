@@ -151,10 +151,10 @@ func paintNeedsRow(attached bool) {
 		return
 	}
 	if n := needsCount(); attached && n > 0 {
-		menuNeeds.SetTitle(needsTitle(n))
-		menuNeeds.Show()
+		rowTitle(menuNeeds, needsTitle(n))
+		rowShown(menuNeeds, true)
 	} else {
-		menuNeeds.Hide()
+		rowShown(menuNeeds, false)
 	}
 }
 

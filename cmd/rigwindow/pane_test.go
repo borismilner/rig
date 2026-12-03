@@ -81,7 +81,7 @@ func TestTheWatcherPrimesBeforeItOpensAnything(t *testing.T) {
 // The tray's pane line names the program, is taken once, and needs a name.
 func TestThePaneLineNamesTheProgramAndThePageTakesItOnce(t *testing.T) {
 	var events []string
-	readTray(strings.NewReader("pane\npane  \npane a b\npanex deskscan\npane deskscan\n"), func(e string) { events = append(events, e) })
+	readTray(strings.NewReader("pane\npane  \npane a b\npanex deskscan\npane deskscan\n"), func(e string) { events = append(events, e) }) //nolint:dupword // repeated lines are the input under test
 	if strings.Join(events, ",") != paneEvent {
 		t.Fatalf("events %v, want one %s", events, paneEvent)
 	}

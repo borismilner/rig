@@ -73,3 +73,13 @@ export function stamp(ms: number): string {
     `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
   );
 }
+
+// When a binary was built, local and 24-hour, from its RFC 3339 stamp
+// (plan/11, Boris 2026-12-03: "versions should at least show when they were
+// last built"). Empty for an unstamped build.
+export function builtAt(iso: string | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.valueOf())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `built ${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
