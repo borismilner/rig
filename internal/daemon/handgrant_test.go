@@ -28,9 +28,9 @@ func (c *clock) add(d time.Duration) {
 	c.mu.Unlock()
 }
 
-// grantedDesk is a desk whose seat "a" holds a live grant of the given
-// answer, with the clock the test moves and the events the desk audited.
-func grantedDesk(t *testing.T, a registryv1.HandAction) (*handDesk, *clock, *[]string) {
+// grantedDesk is a desk whose seat "a" holds a live accepted grant, with the
+// clock the test moves and the events the desk audited.
+func grantedDesk(t *testing.T) (*handDesk, *clock, *[]string) {
 	t.Helper()
 	clk := &clock{t: time.Unix(1_800_000_000, 0)}
 	h := newHandDesk(clk.now)
@@ -45,7 +45,7 @@ func grantedDesk(t *testing.T, a registryv1.HandAction) (*handDesk, *clock, *[]s
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.answer(a); err != nil {
+	if _, err := h.answer(registryv1.HandAction_HAND_ACTION_GRANT_ACCEPT); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := h.grantAnswered(context.Background(), g); err != nil || st.GetGrantPhase() != registryv1.HandGrantPhase_HAND_GRANT_PHASE_LIVE {
@@ -63,7 +63,7 @@ func grantPhase(h *handDesk) registryv1.HandGrantPhase {
 // G3: inside the window the seat's runs drive at once, one prompt in all, and
 // another seat still gets its own countdown.
 func TestGrantedSeatRunsWithoutACountdown(t *testing.T) {
-	h, _, _ := grantedDesk(t, registryv1.HandAction_HAND_ACTION_GRANT_ACCEPT)
+	h, _, _ := grantedDesk(t)
 	for i := range 3 {
 		run, err := h.ask("righand-conn", "righand", "a", "script", 20*time.Second)
 		if err != nil {
@@ -91,7 +91,7 @@ func TestGrantedSeatRunsWithoutACountdown(t *testing.T) {
 // G4, G5: at its deadline the grant ends, a running script finishes its step
 // and is stopped at the next, and the next script asks again.
 func TestGrantExpiryEndsTheRunAtItsNextStep(t *testing.T) {
-	h, clk, events := grantedDesk(t, registryv1.HandAction_HAND_ACTION_GRANT_ACCEPT)
+	h, clk, events := grantedDesk(t)
 	if _, err := h.ask("c", "righand", "a", "script", 20*time.Second); err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestStopAndPauseRevokeTheGrant(t *testing.T) {
 		{"pause running", registryv1.HandAction_HAND_ACTION_PAUSE, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			h, _, _ := grantedDesk(t, registryv1.HandAction_HAND_ACTION_GRANT_ACCEPT)
+			h, _, _ := grantedDesk(t)
 			if tc.run {
 				if _, err := h.ask("c", "righand", "a", "script", 20*time.Second); err != nil {
 					t.Fatal(err)
@@ -177,7 +177,7 @@ func TestASeatCannotGrantExtendOrRenewItsOwn(t *testing.T) {
 		t.Fatal("a caller that left must withdraw its ask")
 	}
 	// Live: asking again is refused, so there is no renewal.
-	h, _, _ = grantedDesk(t, registryv1.HandAction_HAND_ACTION_GRANT_ACCEPT)
+	h, _, _ = grantedDesk(t)
 	_, err = h.grantAsk(nil, "a", "again", "", time.Minute)
 	refusedWith(t, err, rigv1.Code_CODE_CONFLICT, "never renewed")
 	// And another seat cannot give it back.
@@ -250,7 +250,7 @@ func TestAnUnansweredGrantLapsesAsDeclined(t *testing.T) {
 // G4: the session's end ends the grant and cuts its run; another session's end
 // does not.
 func TestAGrantEndsWithItsSession(t *testing.T) {
-	h, _, _ := grantedDesk(t, registryv1.HandAction_HAND_ACTION_GRANT_ACCEPT)
+	h, _, _ := grantedDesk(t)
 	if _, err := h.ask("c", "righand", "a", "script", 20*time.Second); err != nil {
 		t.Fatal(err)
 	}

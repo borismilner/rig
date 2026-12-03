@@ -30,8 +30,11 @@ import (
 // As the countdown's timed transitions are, every one of these is made by the
 // caller blocked on it or by changed's timer; nothing here is a goroutine.
 
+// rigdSession names internal events and records written by this daemon.
+const rigdSession = "rigd"
+
 // handAuditClient is whose usage-log lines the desk's events are.
-const handAuditClient = "rigd"
+const handAuditClient = rigdSession
 
 const (
 	handGrantAsk   = 60 * time.Second

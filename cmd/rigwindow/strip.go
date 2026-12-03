@@ -319,7 +319,7 @@ type stripFeed struct {
 	st            *registryv1.HandState
 	idleAt        time.Time // when the run was last seen go idle
 	answer        func(registryv1.HandAction) error
-	minimize      func()
+	minimise      func()
 	close         func()
 	statuses      []statusJSON
 	statusesReady bool
@@ -442,12 +442,12 @@ func (f *stripFeed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.atTop = !f.atTop
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
-	case "/strip/minimize":
-		if r.Method != http.MethodPost || f.minimize == nil {
-			http.Error(w, "minimize is POST", http.StatusBadRequest)
+	case "/strip/minimize": //nolint:misspell // Public route used by strip.html.
+		if r.Method != http.MethodPost || f.minimise == nil {
+			http.Error(w, "minimise is POST", http.StatusBadRequest)
 			return
 		}
-		f.minimize()
+		f.minimise()
 		w.WriteHeader(http.StatusNoContent)
 	case "/strip/close":
 		if r.Method != http.MethodPost || f.close == nil {
@@ -552,7 +552,7 @@ func validStatusAccent(value string) bool {
 		return false
 	}
 	for _, r := range value[1:] {
-		if !('0' <= r && r <= '9') && !('a' <= r && r <= 'f') && !('A' <= r && r <= 'F') {
+		if ('0' > r || r > '9') && ('a' > r || r > 'f') && ('A' > r || r > 'F') {
 			return false
 		}
 	}
@@ -601,7 +601,7 @@ func runStrip() error {
 		URL:            "/strip.html",
 	})
 	spot := &stripSpot{height: 112}
-	feed.minimize = func() { application.InvokeSync(func() { win.Hide() }) }
+	feed.minimise = func() { application.InvokeSync(func() { win.Hide() }) }
 	feed.close = func() {
 		_ = syscall.Kill(os.Getppid(), syscall.SIGUSR2)
 		app.Quit()
@@ -806,7 +806,7 @@ func (s *stripSpot) dodge(win *application.WebviewWindow, p stripPt, has bool) {
 		return
 	}
 	next := !s.atTop
-	// Keep the UI's manual edge control synchronized with the safety move.
+	// Keep the UI's manual edge control synchronised with the safety move.
 	// The window may move only after confirming the other edge clears the aim.
 	if s.coversAt(p, next) {
 		return // a strip on either edge covers it: rigd refuses the step

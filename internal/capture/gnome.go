@@ -1,6 +1,7 @@
 package capture
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -264,11 +265,11 @@ func processStartTicks(pid int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	close := strings.LastIndexByte(string(data), ')')
-	if close < 0 || close+1 >= len(data) {
+	closingParen := bytes.LastIndexByte(data, ')')
+	if closingParen < 0 || closingParen+1 >= len(data) {
 		return "", errors.New("malformed process stat")
 	}
-	fields := strings.Fields(string(data[close+1:]))
+	fields := strings.Fields(string(data[closingParen+1:]))
 	if len(fields) <= 19 {
 		return "", errors.New("short process stat")
 	}

@@ -206,21 +206,21 @@ func (p *pipeline) say(text string) error {
 
 // sayUntil can stop even when a stalled engine fills its stdin pipe. The
 // writer is joined before the pipeline can be reused or discarded.
-func (p *pipeline) sayUntil(text string, cut, cancel <-chan struct{}) (error, string) {
+func (p *pipeline) sayUntil(text string, cut, cancel <-chan struct{}) (string, error) {
 	written := make(chan error, 1)
 	go func() { written <- p.say(text) }()
-	state := ""
 	select {
 	case err := <-written:
-		return err, ""
+		return "", err
 	case <-cut:
-		state = SpeechDropped
+		p.kill()
+		<-written
+		return SpeechDropped, nil
 	case <-cancel:
-		state = SpeechCancelled
+		p.kill()
+		<-written
+		return SpeechCancelled, nil
 	}
-	p.kill()
-	<-written
-	return nil, state
 }
 
 // close lets the pipeline finish what it is saying; only a process that

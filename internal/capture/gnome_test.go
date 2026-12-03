@@ -79,6 +79,7 @@ func (e *ext) outlineRegistration() (int32, string) {
 	defer e.outlineMu.Unlock()
 	return e.outlinePID, e.outlineStartTicks
 }
+
 func (e *ext) CaptureWindow(_ uint64, path string) (string, *dbus.Error) {
 	time.Sleep(e.delay)
 	if e.err != nil {

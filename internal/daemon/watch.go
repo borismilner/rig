@@ -79,7 +79,7 @@ func (d *Daemon) watchGap(ctx context.Context, gap watch.Gap) error {
 	}
 	d.log.Warn("filesystem watch coverage gap", "reason", gap.Reason, "err", gap.Err)
 	if d.logs != nil {
-		d.logs.NoteGap(observe.Gap{From: gap.At.UnixNano(), To: gap.At.UnixNano(), Client: "rigd", Cause: "watch: " + gap.Reason})
+		d.logs.NoteGap(observe.Gap{From: gap.At.UnixNano(), To: gap.At.UnixNano(), Client: rigdSession, Cause: "watch: " + gap.Reason})
 	}
 	return nil
 }

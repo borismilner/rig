@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -34,11 +35,13 @@ const (
 	debugChromeProbeEvery       = 100 * time.Millisecond
 	debugChromeMaxLocalState    = 16 << 20
 	debugChromeMaxPreferences   = 64 << 20
-	debugChromeFrameColor       = -2937041 // ARGB #FFD32F2F, high-contrast red.
-	debugChromeFrameVariant     = 3        // Chrome's BrowserColorVariant::kVibrant.
-	debugChromeFrameColorScheme = 1        // Chrome's BrowserColorScheme::kLight.
-	debugChromeColorThemeID     = "user_color_theme_id"
+	debugChromeFrameColor       = -2937041              // ARGB #FFD32F2F, high-contrast red.
+	debugChromeFrameVariant     = 3                     // Chrome's BrowserColorVariant::kVibrant.
+	debugChromeFrameColorScheme = 1                     // Chrome's BrowserColorScheme::kLight.
+	debugChromeColourThemeID    = "user_color_theme_id" //nolint:misspell // Chrome's persisted preference key.
 )
+
+const debugChromeProcRoot = "/proc"
 
 var (
 	errDebugChromeInvalid     = errors.New("invalid debug Chrome request")
@@ -138,7 +141,7 @@ func (s *debugBrowser) start(ctx context.Context, engine, requested string) (*ve
 	key := debugChromeKey(profile, profileDir)
 	state, err := paths.StateDir()
 	if err != nil {
-		return nil, fmt.Errorf("%w: locating rig's private state directory: %v", errDebugChromeUnavailable, err)
+		return nil, fmt.Errorf("%w: locating rig's private state directory: %w", errDebugChromeUnavailable, err)
 	}
 	root := filepath.Join(state, "debug-chrome")
 	if err := ensurePrivateDir(root); err != nil {
@@ -151,13 +154,23 @@ func (s *debugBrowser) start(ctx context.Context, engine, requested string) (*ve
 	}
 	defer unlockDebugChrome(lock)
 
+	if resp, found, err := reuseDebugChrome(browser, profile, profileDir, key, clone); found {
+		return resp, err
+	}
+	if err := clearStaleChromeMetadata(clone); err != nil {
+		return nil, err
+	}
+	return s.launchChrome(ctx, browser, profile, profileDir, key, source, clone)
+}
+
+func reuseDebugChrome(browser, profile, profileDir, key, clone string) (*verbsv1.DebugBrowserStartResponse, bool, error) {
 	info, infoErr := readDebugChromeInfo(clone)
 	if infoErr == nil && info.ProfileKey == key {
 		if ep, ok := probeDebugChromeInfoEndpoint(clone, info); ok {
 			if pid, ticks, found := findDebugChromeListener(ep.port, info.PID); found {
 				if info.ProcessStartTicks != "" && processStartTicksMatch(info.PID, info.ProcessStartTicks) &&
 					info.PID != pid && !processIsAncestorOfListener(info.PID, ep.port) {
-					return nil, fmt.Errorf("%w: the recorded Chrome process and its DevTools listener disagree", errDebugChromeUnavailable)
+					return nil, true, fmt.Errorf("%w: the recorded Chrome process and its DevTools listener disagree", errDebugChromeUnavailable)
 				}
 				info.Profile = profile
 				info.ProfileDirectory = profileDir
@@ -166,19 +179,19 @@ func (s *debugBrowser) start(ctx context.Context, engine, requested string) (*ve
 				info.DevtoolsPort = ep.port
 				info.BrowserID = ep.browserID
 				if err := writeDebugChromeInfo(clone, info); err != nil {
-					return nil, fmt.Errorf("recording the live Chrome process identity: %w", err)
+					return nil, true, fmt.Errorf("recording the live Chrome process identity: %w", err)
 				}
-				return debugBrowserResponse(browser, profile, "cdp", pid, ep, true), nil
+				return debugBrowserResponse(browser, profile, "cdp", pid, ep, true), true, nil
 			}
 		}
 		if info.ProcessStartTicks != "" && processStartTicksMatch(info.PID, info.ProcessStartTicks) {
-			return nil, fmt.Errorf("%w: the recorded Chrome process is still alive but its DevTools endpoint cannot be verified", errDebugChromeUnavailable)
+			return nil, true, fmt.Errorf("%w: the recorded Chrome process is still alive but its DevTools endpoint cannot be verified", errDebugChromeUnavailable)
 		}
 	}
 	if ep, ok := probeDebugChromeEndpoint(clone); ok {
 		pid, ticks, found := findDebugChromeListener(ep.port, 0)
 		if !found {
-			return nil, fmt.Errorf("%w: a DevTools endpoint is live but its browser process cannot be identified", errDebugChromeUnavailable)
+			return nil, true, fmt.Errorf("%w: a DevTools endpoint is live but its browser process cannot be identified", errDebugChromeUnavailable)
 		}
 		info = debugChromeInfo{
 			Profile: profile, ProfileDirectory: profileDir, PID: pid,
@@ -186,24 +199,24 @@ func (s *debugBrowser) start(ctx context.Context, engine, requested string) (*ve
 			StartedUnixNano: time.Now().UnixNano(), ProfileKey: key, BrowserID: ep.browserID,
 		}
 		if err := writeDebugChromeInfo(clone, info); err != nil {
-			return nil, fmt.Errorf("recording the recovered Chrome process identity: %w", err)
+			return nil, true, fmt.Errorf("recording the recovered Chrome process identity: %w", err)
 		}
-		return debugBrowserResponse(browser, profile, "cdp", pid, ep, true), nil
+		return debugBrowserResponse(browser, profile, "cdp", pid, ep, true), true, nil
 	}
 	if infoErr == nil && info.ProfileKey == key && info.PID > 0 && info.ProcessStartTicks == "" &&
 		(chromeProcessMatchesDataDir(info.PID, clone) || chromeProcessExecutable(info.PID)) {
-		return nil, fmt.Errorf("%w: the recorded Chrome process still owns this profile but its DevTools identity is missing", errDebugChromeUnavailable)
+		return nil, true, fmt.Errorf("%w: the recorded Chrome process still owns this profile but its DevTools identity is missing", errDebugChromeUnavailable)
 	}
 	if pid, ok := findChromeProcessForDataDir(clone); ok {
-		return nil, fmt.Errorf("%w: Chrome process %d still owns this profile without matching rig endpoint metadata", errDebugChromeUnavailable, pid)
+		return nil, true, fmt.Errorf("%w: Chrome process %d still owns this profile without matching rig endpoint metadata", errDebugChromeUnavailable, pid)
 	}
-	if err := clearStaleChromeMetadata(clone); err != nil {
-		return nil, err
-	}
+	return nil, false, nil
+}
+
+func (s *debugBrowser) launchChrome(ctx context.Context, browser, profile, profileDir, key, source, clone string) (*verbsv1.DebugBrowserStartResponse, error) {
 	if err := prepareChromeClone(source, profileDir, clone, key, profile); err != nil {
 		return nil, err
 	}
-
 	binary, err := s.chromeBinary()
 	if err != nil {
 		return nil, err
@@ -217,17 +230,19 @@ func (s *debugBrowser) start(ctx context.Context, engine, requested string) (*ve
 		"--no-default-browser-check",
 		"about:blank",
 	}
-	cmd := exec.Command(binary, args...)
+	// Chrome outlives the RPC that starts it. Keep the request context for the
+	// readiness loop below, but do not bind the browser process to its lifetime.
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), binary, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("%w: starting Chrome: %v", errDebugChromeUnavailable, err)
+		return nil, fmt.Errorf("%w: starting Chrome: %w", errDebugChromeUnavailable, err)
 	}
 	finished := make(chan struct{})
 	go func() {
 		_ = cmd.Wait()
 		close(finished)
 	}()
-	info = debugChromeInfo{
+	info := debugChromeInfo{
 		Profile: profile, ProfileDirectory: profileDir, PID: cmd.Process.Pid,
 		StartedUnixNano: time.Now().UnixNano(), ProfileKey: key,
 	}
@@ -240,7 +255,7 @@ func (s *debugBrowser) start(ctx context.Context, engine, requested string) (*ve
 	defer deadline.Stop()
 	tick := time.NewTicker(debugChromeProbeEvery)
 	defer tick.Stop()
-	finishedPoll := (<-chan struct{})(finished)
+	finishedPoll := finished
 	for {
 		if ep, ok := probeDebugChromeEndpoint(clone); ok {
 			pid, ticks, found := findDebugChromeListener(ep.port, cmd.Process.Pid)
@@ -259,7 +274,7 @@ func (s *debugBrowser) start(ctx context.Context, engine, requested string) (*ve
 		select {
 		case <-ctx.Done():
 			stopDebugChrome(cmd.Process.Pid, finished)
-			return nil, fmt.Errorf("%w: waiting for Chrome's DevTools endpoint: %v", errDebugChromeUnavailable, ctx.Err())
+			return nil, fmt.Errorf("%w: waiting for Chrome's DevTools endpoint: %w", errDebugChromeUnavailable, ctx.Err())
 		case <-finishedPoll:
 			// Some Chrome launchers exit after handing the profile to their
 			// browser child. Keep probing for the listener owner rather than
@@ -287,13 +302,13 @@ func (s *debugBrowser) sourceDir() (string, error) {
 	if path == "~" || strings.HasPrefix(path, "~/") {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", fmt.Errorf("%w: resolving the Chrome source directory: %v", errDebugChromeUnavailable, err)
+			return "", fmt.Errorf("%w: resolving the Chrome source directory: %w", errDebugChromeUnavailable, err)
 		}
 		path = filepath.Join(home, strings.TrimPrefix(path, "~/"))
 	}
 	path, err := filepath.Abs(path)
 	if err != nil {
-		return "", fmt.Errorf("%w: resolving the Chrome source directory: %v", errDebugChromeInvalid, err)
+		return "", fmt.Errorf("%w: resolving the Chrome source directory: %w", errDebugChromeInvalid, err)
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -393,10 +408,7 @@ func ensurePrivateDir(path string) error {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return errors.New("state path is not a real directory")
 	}
-	if err := os.Chmod(path, 0o700); err != nil {
-		return err
-	}
-	return nil
+	return os.Chmod(path, 0o700)
 }
 
 func clearStaleChromeMetadata(root string) error {
@@ -484,7 +496,7 @@ func applyDebugChromeFrameTheme(clone, profileDir string) error {
 	prefs := map[string]any{}
 	if info, err := os.Lstat(path); err == nil {
 		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-			return errors.New("Chrome profile Preferences must be a regular file")
+			return errors.New("chrome profile preferences must be a regular file")
 		}
 		f, err := openNoFollow(path)
 		if err != nil {
@@ -496,25 +508,25 @@ func applyDebugChromeFrameTheme(clone, profileDir string) error {
 			return fmt.Errorf("reading Chrome profile Preferences: %w", err)
 		}
 		if len(body) > debugChromeMaxPreferences {
-			return errors.New("Chrome profile Preferences exceeds the size limit")
+			return errors.New("chrome profile preferences exceed the size limit")
 		}
 		if err := json.Unmarshal(body, &prefs); err != nil {
-			return fmt.Errorf("Chrome profile Preferences is not valid JSON: %w", err)
+			return fmt.Errorf("chrome profile preferences are not valid JSON: %w", err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("checking Chrome profile Preferences: %w", err)
 	}
 	browser := jsonObject(prefs, "browser")
 	theme := jsonObject(browser, "theme")
-	// Chrome stores the active user color and palette under versioned profile
+	// Chrome stores the active user colour and palette under versioned profile
 	// prefs. The vivid variant and light scheme keep the red marker visible.
 	theme["user_color2"] = debugChromeFrameColor
-	theme["color_variant2"] = debugChromeFrameVariant
-	theme["color_scheme2"] = debugChromeFrameColorScheme
+	theme["color_variant2"] = debugChromeFrameVariant    //nolint:misspell // Chrome's persisted preference key.
+	theme["color_scheme2"] = debugChromeFrameColorScheme //nolint:misspell // Chrome's persisted preference key.
 
 	extensions := jsonObject(prefs, "extensions")
 	extensionTheme := jsonObject(extensions, "theme")
-	extensionTheme["id"] = debugChromeColorThemeID
+	extensionTheme["id"] = debugChromeColourThemeID
 	delete(extensionTheme, "pack")
 
 	body, err := json.Marshal(prefs)
@@ -564,7 +576,7 @@ func jsonObject(parent map[string]any, key string) map[string]any {
 func copyChromeFile(source, target string) error {
 	info, err := os.Lstat(source)
 	if err != nil || !info.Mode().IsRegular() {
-		return fmt.Errorf("Chrome profile source file is unavailable or not regular")
+		return errors.New("chrome profile source file is unavailable or not regular")
 	}
 	in, err := openNoFollow(source)
 	if err != nil {
@@ -586,7 +598,7 @@ func copyChromeFile(source, target string) error {
 func copyChromeTree(source, target string) error {
 	info, err := os.Lstat(source)
 	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return errors.New("Chrome profile source must be a real directory")
+		return errors.New("chrome profile source must be a real directory")
 	}
 	if err := os.Mkdir(target, 0o700); err != nil {
 		return err
@@ -606,7 +618,7 @@ func copyChromeTree(source, target string) error {
 			return filepath.SkipDir
 		}
 		if entry.Type()&os.ModeSymlink != 0 {
-			return fmt.Errorf("Chrome profile contains a symlink at %q", rel)
+			return fmt.Errorf("chrome profile contains a symlink at %q", rel)
 		}
 		info, err := entry.Info()
 		if err != nil {
@@ -617,15 +629,14 @@ func copyChromeTree(source, target string) error {
 			return os.Mkdir(to, 0o700)
 		}
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("Chrome profile contains a non-regular file at %q", rel)
+			return fmt.Errorf("chrome profile contains a non-regular file at %q", rel)
 		}
 		return copyChromeFile(path, to)
 	})
 }
 
 func chromeCacheDir(rel string) bool {
-	switch filepath.ToSlash(rel) {
-	case "Service Worker/CacheStorage":
+	if filepath.ToSlash(rel) == "Service Worker/CacheStorage" {
 		return true
 	}
 	switch filepath.Base(rel) {
@@ -655,7 +666,7 @@ func lockDebugChrome(ctx context.Context, path string) (*os.File, error) {
 		select {
 		case <-ctx.Done():
 			_ = f.Close()
-			return nil, fmt.Errorf("%w: waiting for another debug Chrome start: %v", errDebugChromeUnavailable, ctx.Err())
+			return nil, fmt.Errorf("%w: waiting for another debug Chrome start: %w", errDebugChromeUnavailable, ctx.Err())
 		case <-tick.C:
 		}
 	}
@@ -718,8 +729,13 @@ func probeDebugChromeInfoEndpoint(root string, info debugChromeInfo) (debugChrom
 }
 
 func probeDebugChromeEndpointAt(port int, expectedBrowserID string) (debugChromeEndpoint, bool) {
-	client := &http.Client{Timeout: time.Second}
-	resp, err := client.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/json/version")
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+"/json/version", http.NoBody)
+	if err != nil {
+		return debugChromeEndpoint{}, false
+	}
+	resp, err := (&http.Client{}).Do(req)
 	if err != nil {
 		return debugChromeEndpoint{}, false
 	}
@@ -753,7 +769,7 @@ func chromeProcessMatchesDataDir(pid int, userDataDir string) bool {
 	if pid <= 0 {
 		return false
 	}
-	cmdline, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
+	cmdline, err := os.ReadFile(filepath.Join(debugChromeProcRoot, strconv.Itoa(pid), "cmdline"))
 	if err != nil {
 		return false
 	}
@@ -762,7 +778,7 @@ func chromeProcessMatchesDataDir(pid int, userDataDir string) bool {
 			return true
 		}
 	}
-	environ, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "environ"))
+	environ, err := os.ReadFile(filepath.Join(debugChromeProcRoot, strconv.Itoa(pid), "environ"))
 	if err == nil {
 		for _, entry := range strings.Split(string(environ), "\x00") {
 			if entry == "RIG_DEBUG_CHROME_DATA="+userDataDir {
@@ -777,7 +793,7 @@ func chromeProcessExecutable(pid int) bool {
 	if pid <= 0 {
 		return false
 	}
-	exe, err := os.Readlink(filepath.Join("/proc", strconv.Itoa(pid), "exe"))
+	exe, err := os.Readlink(filepath.Join(debugChromeProcRoot, strconv.Itoa(pid), "exe"))
 	if err != nil {
 		return false
 	}
@@ -811,15 +827,15 @@ func readChromeProcessIdentity(pid int) (parent int, startTicks string, state by
 	if pid <= 0 {
 		return 0, "", 0, false
 	}
-	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	data, err := os.ReadFile(filepath.Join(debugChromeProcRoot, strconv.Itoa(pid), "stat"))
 	if err != nil {
 		return 0, "", 0, false
 	}
-	close := strings.LastIndexByte(string(data), ')')
-	if close < 0 || close+1 >= len(data) {
+	closingParen := bytes.LastIndexByte(data, ')')
+	if closingParen < 0 || closingParen+1 >= len(data) {
 		return 0, "", 0, false
 	}
-	fields := strings.Fields(string(data[close+1:]))
+	fields := strings.Fields(string(data[closingParen+1:]))
 	if len(fields) <= 19 || len(fields[0]) != 1 {
 		return 0, "", 0, false
 	}
@@ -846,6 +862,20 @@ func findDebugChromeListener(port, preferredPID int) (int, string, bool) {
 	if len(owners) == 0 {
 		return 0, "", false
 	}
+	if pid, ticks, ok := preferredChromeListener(owners, preferredPID); ok {
+		return pid, ticks, true
+	}
+	candidates, hasChromeAncestor := chromeListenerCandidates(owners)
+	if !hasChromeAncestor && preferredPID > 0 && listenerHasPreferredProcess(owners, preferredPID) {
+		_, ticks, state, ok := readChromeProcessIdentity(preferredPID)
+		if ok && state != 'Z' {
+			return preferredPID, ticks, true
+		}
+	}
+	return oldestChromeListener(candidates)
+}
+
+func preferredChromeListener(owners []int, preferredPID int) (int, string, bool) {
 	for _, owner := range owners {
 		if preferredPID > 0 && chromeProcessExecutable(preferredPID) &&
 			(owner == preferredPID || processIsAncestor(owner, preferredPID)) {
@@ -855,6 +885,10 @@ func findDebugChromeListener(port, preferredPID int) (int, string, bool) {
 			}
 		}
 	}
+	return 0, "", false
+}
+
+func chromeListenerCandidates(owners []int) (map[int]bool, bool) {
 	// Chromium can pass the listening socket to a child process. Track the
 	// highest live Chromium ancestor, which owns the browser window, while the
 	// listener owner remains the evidence tying that process tree to this port.
@@ -862,7 +896,7 @@ func findDebugChromeListener(port, preferredPID int) (int, string, bool) {
 	hasChromeAncestor := false
 	for _, owner := range owners {
 		pid := owner
-		for depth := 0; depth < 32; depth++ {
+		for range 32 {
 			parent, _, _, ok := readChromeProcessIdentity(pid)
 			if !ok || parent <= 1 || !chromeProcessExecutable(parent) {
 				break
@@ -872,22 +906,25 @@ func findDebugChromeListener(port, preferredPID int) (int, string, bool) {
 		}
 		candidates[pid] = true
 	}
-	preferredOwnsListener := false
+	return candidates, hasChromeAncestor
+}
+
+func listenerHasPreferredProcess(owners []int, preferredPID int) bool {
 	for _, owner := range owners {
 		if owner == preferredPID || processIsAncestor(owner, preferredPID) {
-			preferredOwnsListener = true
-			break
+			return true
 		}
 	}
-	if !hasChromeAncestor && preferredPID > 0 && preferredOwnsListener {
-		_, ticks, state, ok := readChromeProcessIdentity(preferredPID)
-		if ok && state != 'Z' {
-			return preferredPID, ticks, true
-		}
-	}
-	owners = owners[:0]
+	return false
+}
+
+func oldestChromeListener(candidates map[int]bool) (int, string, bool) {
+	owners := make([]int, 0, len(candidates))
 	for pid := range candidates {
 		owners = append(owners, pid)
+	}
+	if len(owners) == 0 {
+		return 0, "", false
 	}
 	sort.Slice(owners, func(i, j int) bool {
 		_, left, _, leftOK := readChromeProcessIdentity(owners[i])
@@ -959,12 +996,12 @@ func loopbackListenerOwners(port int) []int {
 		if err != nil || pid <= 0 {
 			continue
 		}
-		fds, err := os.ReadDir(filepath.Join("/proc", entry.Name(), "fd"))
+		fds, err := os.ReadDir(filepath.Join(debugChromeProcRoot, entry.Name(), "fd"))
 		if err != nil {
 			continue
 		}
 		for _, fd := range fds {
-			target, err := os.Readlink(filepath.Join("/proc", entry.Name(), "fd", fd.Name()))
+			target, err := os.Readlink(filepath.Join(debugChromeProcRoot, entry.Name(), "fd", fd.Name()))
 			if err != nil || !strings.HasPrefix(target, "socket:[") || !strings.HasSuffix(target, "]") {
 				continue
 			}
@@ -1033,7 +1070,7 @@ func writeDebugChromeInfo(root string, info debugChromeInfo) error {
 
 func debugBrowserResponse(browser, profile, protocol string, pid int, ep debugChromeEndpoint, already bool) *verbsv1.DebugBrowserStartResponse {
 	return &verbsv1.DebugBrowserStartResponse{
-		Browser: browser, Protocol: protocol, Profile: profile, Pid: int32(pid), DevtoolsUrl: ep.devtoolsURL,
+		Browser: browser, Protocol: protocol, Profile: profile, Pid: int32(pid), DevtoolsUrl: ep.devtoolsURL, //nolint:gosec // Linux PIDs fit signed 32-bit.
 		WebsocketEndpoint: ep.websocket, AlreadyRunning: already,
 	}
 }
@@ -1073,7 +1110,7 @@ func (d *Daemon) auditDebugBrowser(c *conn, start time.Time, browser, profile st
 	} else {
 		attrs["result"] = "ok"
 	}
-	d.logs.Append(observe.Record{At: start.UnixNano(), Level: level, Client: "rigd", Message: message, Attrs: attrs})
+	d.logs.Append(observe.Record{At: start.UnixNano(), Level: level, Client: rigdSession, Message: message, Attrs: attrs})
 }
 
 func debugChromeResult(err error) string {

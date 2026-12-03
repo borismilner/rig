@@ -66,14 +66,28 @@ func checkAskOpen(q *registryv1.AskOpenRequest) string {
 	if len(q.GetOptions()) == 0 && !q.GetAcceptsText() {
 		return "offer an option or free text"
 	}
-	if len(q.GetRefs()) > maxAskRefs {
+	if msg := checkAskOpenRefs(q.GetRefs()); msg != "" {
+		return msg
+	}
+	if msg := checkAskOpenFailureMode(q); msg != "" {
+		return msg
+	}
+	return ""
+}
+
+func checkAskOpenRefs(refs []string) string {
+	if len(refs) > maxAskRefs {
 		return "at most 16 references"
 	}
-	for _, ref := range q.GetRefs() {
+	for _, ref := range refs {
 		if ref == "" || len(ref) > 256 || !utf8.ValidString(ref) {
 			return "each reference needs 1 to 256 bytes of UTF-8"
 		}
 	}
+	return ""
+}
+
+func checkAskOpenFailureMode(q *registryv1.AskOpenRequest) string {
 	if q.GetFailureMode() != "" && q.GetFailureMode() != "gating" && q.GetFailureMode() != "disambiguating" && q.GetFailureMode() != askCountdown {
 		return "failure_mode is gating, disambiguating or countdown"
 	}

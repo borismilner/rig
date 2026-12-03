@@ -416,22 +416,10 @@ func (d *Daemon) fileToastReply(ctx context.Context, c *conn, f *rigv1.Frame, re
 	defer d.askMu.Unlock()
 	q, ok := d.toasts.question(req.GetRecordId())
 	if !ok {
-		st, ready := d.recordStore(c, f, "toast.reply")
-		if !ready {
+		q, ok = d.restoreToastQuestion(ctx, c, f, req.GetRecordId())
+		if !ok {
 			return nil, false
 		}
-		rec, err := d.askRecord(ctx, st, req.GetRecordId())
-		if isNotFound(err) {
-			c.fail(f.GetStreamId(), rigv1.Code_CODE_NOT_FOUND,
-				"rig.toast.reply: no toast "+strconv.Quote(req.GetRecordId())+" is waiting for a reply")
-			return nil, false
-		}
-		if err != nil {
-			c.failErr(f.GetStreamId(), rigv1.Code_CODE_INTERNAL, err)
-			return nil, false
-		}
-		d.toasts.ask(rec.ID, replyfield.Decode(rec.Fields["replies"]), rec.Fields["reply_text"] == fieldYes, rec.Fields["to"])
-		q, _ = d.toasts.question(rec.ID)
 	}
 	if q.answer.GetWithdrawn() {
 		c.fail(f.GetStreamId(), rigv1.Code_CODE_CONFLICT,
@@ -522,6 +510,26 @@ func (d *Daemon) fileToastReply(ctx context.Context, c *conn, f *rigv1.Frame, re
 	// be kept costs only the wake-up: rig.toast.answer still has it.
 	d.publishAskAnswer(rec, ans)
 	return ans, true
+}
+
+func (d *Daemon) restoreToastQuestion(ctx context.Context, c *conn, f *rigv1.Frame, id string) (toastAsk, bool) {
+	st, ready := d.recordStore(c, f, "toast.reply")
+	if !ready {
+		return toastAsk{}, false
+	}
+	rec, err := d.askRecord(ctx, st, id)
+	if isNotFound(err) {
+		c.fail(f.GetStreamId(), rigv1.Code_CODE_NOT_FOUND,
+			"rig.toast.reply: no toast "+strconv.Quote(id)+" is waiting for a reply")
+		return toastAsk{}, false
+	}
+	if err != nil {
+		c.failErr(f.GetStreamId(), rigv1.Code_CODE_INTERNAL, err)
+		return toastAsk{}, false
+	}
+	d.toasts.ask(rec.ID, replyfield.Decode(rec.Fields["replies"]), rec.Fields["reply_text"] == fieldYes, rec.Fields["to"])
+	q, ok := d.toasts.question(rec.ID)
+	return q, ok
 }
 
 // checkReply answers what is wrong with a reply to the question q, or "".

@@ -2,7 +2,7 @@ package daemon
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strconv"
 	"time"
 
@@ -26,7 +26,7 @@ func countdownSeconds(rec record.Record) uint32 {
 // BOOTTIME makes a wall-clock correction irrelevant; a reboot denies it.
 func (d *Daemon) startCountdown(fields map[string]string, seconds uint32) error {
 	if d.leases == nil {
-		return fmt.Errorf("countdown needs the estate's boot clock")
+		return errors.New("countdown needs the estate's boot clock")
 	}
 	now, err := coord.Now()
 	if err != nil {
@@ -137,7 +137,7 @@ func (d *Daemon) serveAskPresented(ctx context.Context, c *conn, f *rigv1.Frame)
 	}
 	rec.Fields["countdown_presented"] = fieldYes
 	rec.Fields["ask_expires"] = strconv.FormatInt(time.Now().Add(time.Duration(seconds)*time.Second).UnixNano(), 10)
-	rec, err = st.Put(ctx, record.PutRequest{ID: rec.ID, IfVersion: rec.Version, Kind: rec.Kind, Project: rec.Project, Body: rec.Body, Fields: rec.Fields, Session: "rigd", Seat: eventSourceRig, Epoch: d.epoch})
+	rec, err = st.Put(ctx, record.PutRequest{ID: rec.ID, IfVersion: rec.Version, Kind: rec.Kind, Project: rec.Project, Body: rec.Body, Fields: rec.Fields, Session: rigdSession, Seat: eventSourceRig, Epoch: d.epoch})
 	if err != nil {
 		c.failErr(f.GetStreamId(), rigv1.Code_CODE_INTERNAL, err)
 		return

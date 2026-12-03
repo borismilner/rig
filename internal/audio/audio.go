@@ -580,7 +580,7 @@ func (a *Audio) speak(pipe *pipeline, line string, cancel <-chan struct{}) (*pip
 		pipe.kill()
 		pipe = nil
 	}
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := range 2 {
 		select {
 		case <-cancel:
 			return pipe, SpeechCancelled
@@ -595,7 +595,7 @@ func (a *Audio) speak(pipe *pipeline, line string, cancel <-chan struct{}) (*pip
 			}
 		}
 		from := pipe.written()
-		err, interrupted := pipe.sayUntil(line, a.cut, cancel)
+		interrupted, err := pipe.sayUntil(line, a.cut, cancel)
 		if interrupted != "" {
 			return nil, interrupted
 		}

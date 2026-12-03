@@ -24,7 +24,7 @@ func TestAHelloWhoseConnectionWentLeavesTheNameFree(t *testing.T) {
 		if err != nil {
 			t.Fatalf("dial: %v", err)
 		}
-		c.Handle(func(method string, _ []byte) (proto.Message, error) {
+		c.Handle(func(_ string, _ []byte) (proto.Message, error) {
 			return &rigv1.CallResponse{Result: []byte(`{}`)}, nil
 		})
 		return c

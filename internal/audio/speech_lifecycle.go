@@ -93,8 +93,10 @@ func (a *Audio) StartSpeech(owner, text string) (SpeechStatus, error) {
 	if err != nil {
 		return SpeechStatus{}, err
 	}
-	j := &speechJob{id: uuid.NewString(), owner: owner, state: SpeechQueued,
-		cancel: make(chan struct{}), done: make(chan struct{})}
+	j := &speechJob{
+		id: uuid.NewString(), owner: owner, state: SpeechQueued,
+		cancel: make(chan struct{}), done: make(chan struct{}),
+	}
 	a.mu.Lock()
 	if a.speech == nil {
 		a.speech = make(map[string]*speechJob)

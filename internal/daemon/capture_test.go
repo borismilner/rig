@@ -6,9 +6,11 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -32,6 +34,19 @@ func (s screen) Windows(context.Context) ([]capture.Window, error) {
 		{ID: 12, Title: "build log", App: "terminal", W: 80, H: 60},
 		{ID: 13, Title: "build log", App: "terminal", W: 40, H: 30, Focused: true},
 	}, s.err
+}
+
+func TestCapturePointWireBoundsCoordinates(t *testing.T) {
+	if got := capturePointWire(&capture.Point{X: math.MaxInt32, Y: math.MinInt32}); got == nil ||
+		got.GetX() != math.MaxInt32 || got.GetY() != math.MinInt32 {
+		t.Fatalf("representable pointer coordinate was not preserved: %v", got)
+	}
+	if strconv.IntSize > 32 {
+		overflow := int64(math.MaxInt32) + 1
+		if got := capturePointWire(&capture.Point{X: int(overflow)}); got != nil {
+			t.Fatalf("overflowing pointer coordinate was sent: %v", got)
+		}
+	}
 }
 
 func (s screen) Outputs(context.Context) ([]capture.Output, error) {

@@ -20,7 +20,7 @@ func speechWireDaemon(t *testing.T) string {
 		"kokoro-say": "#!/bin/sh\n[ \"$1\" = \"--rate\" ] && { echo 24000; exit 0; }\nwhile IFS= read -r line; do head -c 48000 /dev/zero; done\n",
 		"pw-play":    "#!/bin/sh\nexec cat >/dev/null\n",
 	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -71,7 +71,7 @@ func TestSpeechLifecycleOverTheWire(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		var stopped registryv1.SpeechResponse
 		if err := c.Call(ctx, "rig.speech.stop", req, &stopped); err != nil {
 			t.Fatal(err)

@@ -126,14 +126,14 @@ func TestDebugBrowserStartsAndReusesChromeClone(t *testing.T) {
 	cloneBrowser := clonePrefs["browser"].(map[string]any)
 	cloneTheme := cloneBrowser["theme"].(map[string]any)
 	if cloneTheme["user_color2"] != float64(debugChromeFrameColor) ||
-		cloneTheme["color_variant2"] != float64(debugChromeFrameVariant) ||
-		cloneTheme["color_scheme2"] != float64(debugChromeFrameColorScheme) {
-		t.Fatalf("clone does not carry the high-contrast frame color: %v", cloneTheme)
+		cloneTheme["color_variant2"] != float64(debugChromeFrameVariant) || //nolint:misspell // Chrome's persisted preference key.
+		cloneTheme["color_scheme2"] != float64(debugChromeFrameColorScheme) { //nolint:misspell // Chrome's persisted preference key.
+		t.Fatalf("clone does not carry the high-contrast frame colour: %v", cloneTheme)
 	}
 	cloneExtensions := clonePrefs["extensions"].(map[string]any)
 	cloneExtensionTheme := cloneExtensions["theme"].(map[string]any)
-	if cloneExtensionTheme["id"] != debugChromeColorThemeID {
-		t.Fatalf("clone did not select its identifying color theme: %v", cloneExtensionTheme)
+	if cloneExtensionTheme["id"] != debugChromeColourThemeID {
+		t.Fatalf("clone did not select its identifying colour theme: %v", cloneExtensionTheme)
 	}
 	if _, ok := cloneExtensionTheme["pack"]; ok {
 		t.Fatalf("clone retained the previous theme pack: %v", cloneExtensionTheme)
@@ -152,7 +152,13 @@ func TestDebugBrowserStartsAndReusesChromeClone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reused, err := manager.start(ctx, "chrome", debugChromeTestProfile)
+	cancel()
+	if !processStartTicksMatch(info.PID, info.ProcessStartTicks) {
+		t.Fatal("Chrome stopped when the start request context ended")
+	}
+	reuseCtx, cancelReuse := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancelReuse()
+	reused, err := manager.start(reuseCtx, "chrome", debugChromeTestProfile)
 	if err != nil {
 		t.Fatalf("reusing Chrome: %v", err)
 	}
@@ -299,7 +305,7 @@ func makeChromeSource(t *testing.T) string {
 	profile := filepath.Join(root, "Profile 2")
 	for name, body := range map[string]string{
 		"Local State":           `{"profile":{"info_cache":{"Profile 2":{"user_name":"` + debugChromeTestProfile + `"}}}}`,
-		"Profile 2/Preferences": `{"browser":{"theme":{"user_color":123,"user_color2":456,"color_scheme":1}},"extensions":{"theme":{"id":"existing-theme","pack":"Extensions/theme/1.0.0"},"settings":{"password-manager":{"state":1,"preferences":{"fixture":"retain"}},"another-extension":{"state":1}}}}`,
+		"Profile 2/Preferences": `{"browser":{"theme":{"user_color":123,"user_color2":456,"color_scheme":1}},"extensions":{"theme":{"id":"existing-theme","pack":"Extensions/theme/1.0.0"},"settings":{"password-manager":{"state":1,"preferences":{"fixture":"retain"}},"another-extension":{"state":1}}}}`, //nolint:misspell // Chrome's persisted preference keys.
 		"Profile 2/Extensions/fake-extension/manifest.json":   `{"name":"fixture"}`,
 		"Profile 2/Local Extension Settings/vault/state.json": "encrypted-state-fixture",
 		"Profile 2/Extension State/extension-settings.json":   "extension-data-fixture",

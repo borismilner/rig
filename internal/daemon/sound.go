@@ -184,7 +184,7 @@ func (d *Daemon) serveSpeech(ctx context.Context, c *conn, f *rigv1.Frame, comma
 			c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "rig."+command+": "+err.Error())
 			return
 		}
-		if len(req.GetId()) == 0 || len(req.GetId()) > 128 || !utf8.ValidString(req.GetId()) {
+		if req.GetId() == "" || len(req.GetId()) > 128 || !utf8.ValidString(req.GetId()) {
 			c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "rig."+command+": a speech handle id is required")
 			return
 		}

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func waitSpeech(t *testing.T, a *Audio, owner, id, want string) SpeechStatus {
+func waitSpeech(t *testing.T, a *Audio, owner, id, want string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -20,7 +20,7 @@ func waitSpeech(t *testing.T, a *Audio, owner, id, want string) SpeechStatus {
 			t.Fatal(err)
 		}
 		if st.State == want {
-			return st
+			return
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("state %s, want %s", st.State, want)
@@ -28,6 +28,7 @@ func waitSpeech(t *testing.T, a *Audio, owner, id, want string) SpeechStatus {
 		time.Sleep(time.Millisecond)
 	}
 }
+
 func startReading(t *testing.T, a *Audio, owner, text string) SpeechStatus {
 	t.Helper()
 	st, err := a.StartSpeech(owner, text)
@@ -36,6 +37,7 @@ func startReading(t *testing.T, a *Audio, owner, text string) SpeechStatus {
 	}
 	return st
 }
+
 func stopReading(t *testing.T, a *Audio, owner, id string) SpeechStatus {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -96,7 +98,7 @@ func TestSpeechLifecycleStopsBlockedEngineWrite(t *testing.T) {
 	}
 	// Once queried for its rate, this engine never reads stdin. A large line
 	// fills the OS pipe; Stop must kill the pipeline and join that writer.
-	err = os.WriteFile(engine, []byte("#!/bin/sh\n[ \"$1\" = \"--rate\" ] && { echo 24000; exit 0; }\nexec sleep 30\n"), 0700)
+	err = os.WriteFile(engine, []byte("#!/bin/sh\n[ \"$1\" = \"--rate\" ] && { echo 24000; exit 0; }\nexec sleep 30\n"), 0o700)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +117,7 @@ func TestSpeechLifecycleDropMuteRetentionAndClose(t *testing.T) {
 	active := startReading(t, a, "reader", "active")
 	waitLog(t, log, 2)
 	oldest := startReading(t, a, "reader", "oldest")
-	for i := 0; i < queueDepth; i++ {
+	for range queueDepth {
 		startReading(t, a, "reader", "queued")
 	}
 	waitSpeech(t, a, "reader", oldest.ID, SpeechDropped)
@@ -132,7 +134,7 @@ func TestSpeechLifecycleDropMuteRetentionAndClose(t *testing.T) {
 	// Produce terminal handles without slowing the test by playing each one.
 	first := startReading(t, a, "reader", "retention")
 	stopReading(t, a, "reader", first.ID)
-	for i := 0; i < speechHistory; i++ {
+	for range speechHistory {
 		s := startReading(t, a, "reader", "retention")
 		stopReading(t, a, "reader", s.ID)
 	}
@@ -162,13 +164,12 @@ func TestSpeechLifecycleDropMuteRetentionAndClose(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("mute stuck on closed queue")
 	}
-
 }
 
 func TestSpeechLifecycleFailureAndConcurrentStop(t *testing.T) {
 	look, _ := fakes(t, true)
 	player, _ := look("pw-play")
-	if err := os.WriteFile(player, []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+	if err := os.WriteFile(player, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	a := newAudio(t, look, "")
@@ -179,7 +180,7 @@ func TestSpeechLifecycleFailureAndConcurrentStop(t *testing.T) {
 	active := startReading(t, b, "reader", "concurrent")
 	waitLog(t, log, 2)
 	var wg sync.WaitGroup
-	for i := 0; i < 12; i++ {
+	for range 12 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -202,8 +203,10 @@ func TestSpeechLifecycleFailureAndConcurrentStop(t *testing.T) {
 // The worker has already observed complete playback, but has not published
 // that result when Stop arrives. Completion remains the observed fact.
 func TestSpeechLifecycleCompletionWinsLateStop(t *testing.T) {
-	j := &speechJob{id: "finished", owner: "reader", state: SpeechPlaying,
-		cancel: make(chan struct{}), done: make(chan struct{})}
+	j := &speechJob{
+		id: "finished", owner: "reader", state: SpeechPlaying,
+		cancel: make(chan struct{}), done: make(chan struct{}),
+	}
 	a := &Audio{speech: map[string]*speechJob{j.id: j}}
 	result := make(chan SpeechStatus, 1)
 	stopped := make(chan error, 1)
@@ -225,8 +228,10 @@ func TestSpeechLifecycleCompletionWinsLateStop(t *testing.T) {
 }
 
 func TestSpeechLifecycleWaitDeadlineDoesNotUndoStop(t *testing.T) {
-	j := &speechJob{id: "stopping", owner: "reader", state: SpeechPlaying,
-		cancel: make(chan struct{}), done: make(chan struct{})}
+	j := &speechJob{
+		id: "stopping", owner: "reader", state: SpeechPlaying,
+		cancel: make(chan struct{}), done: make(chan struct{}),
+	}
 	a := &Audio{speech: map[string]*speechJob{j.id: j}}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
 	defer cancel()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"time"
 
@@ -244,7 +245,7 @@ func (d *Daemon) auditCapture(c *conn, op, target string, start time.Time, shot 
 		attrs["result"] = "ok"
 	}
 	d.logs.Append(observe.Record{
-		At: start.UnixNano(), Level: level, Client: "rigd",
+		At: start.UnixNano(), Level: level, Client: rigdSession,
 		Message: msg, Attrs: attrs,
 	})
 }
@@ -289,7 +290,7 @@ func shotWire(s *capture.Shot) *registryv1.CaptureShotResponse {
 		ImageScale: s.ImageScale,
 	}
 	if s.Pointer != nil {
-		r.PointerPosition = &registryv1.CapturePoint{X: int32(s.Pointer.X), Y: int32(s.Pointer.Y)}
+		r.PointerPosition = capturePointWire(s.Pointer)
 	}
 	if s.Window != nil {
 		r.Window = windowWire(s.Window)
@@ -298,4 +299,12 @@ func shotWire(s *capture.Shot) *registryv1.CaptureShotResponse {
 		r.Output = outputWire(s.Output)
 	}
 	return r
+}
+
+func capturePointWire(p *capture.Point) *registryv1.CapturePoint {
+	if p == nil || int64(p.X) < math.MinInt32 || int64(p.X) > math.MaxInt32 ||
+		int64(p.Y) < math.MinInt32 || int64(p.Y) > math.MaxInt32 {
+		return nil
+	}
+	return &registryv1.CapturePoint{X: int32(p.X), Y: int32(p.Y)}
 }

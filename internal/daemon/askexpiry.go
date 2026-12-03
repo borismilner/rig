@@ -95,7 +95,7 @@ func (d *Daemon) sweepAsks(ctx context.Context) (time.Duration, error) {
 		_, err = st.Put(ctx, record.PutRequest{
 			Kind: replyKind, Project: notificationProject,
 			Fields:  fields,
-			Session: "rigd", Seat: eventSourceRig, Epoch: d.epoch,
+			Session: rigdSession, Seat: eventSourceRig, Epoch: d.epoch,
 		})
 		if err != nil {
 			return 0, err

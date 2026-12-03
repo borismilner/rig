@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -39,7 +40,7 @@ type statusEvent struct {
 }
 
 func validStatusText(s string) string {
-	if !utf8.ValidString(s) || len(s) == 0 || len(s) > statusMaxText || strings.TrimSpace(s) == "" {
+	if !utf8.ValidString(s) || s == "" || len(s) > statusMaxText || strings.TrimSpace(s) == "" {
 		return "text must be 1 to 400 bytes of non-blank UTF-8"
 	}
 	if strings.Count(s, "\n")+1 > statusMaxLines {
@@ -83,23 +84,23 @@ func statusTTL(ms uint32) (time.Duration, error) {
 	}
 	ttl := time.Duration(ms) * time.Millisecond
 	if ttl < statusMinTTL || ttl > statusMaxTTL {
-		return 0, fmt.Errorf("expiry must be 1 second to 24 hours")
+		return 0, errors.New("expiry must be 1 second to 24 hours")
 	}
 	return ttl, nil
 }
 
-func (d *Daemon) serveStatus(ctx context.Context, c *conn, f *rigv1.Frame, command string) {
+func (d *Daemon) serveStatus(c *conn, f *rigv1.Frame, command string) {
 	switch command {
 	case "status.put":
-		d.serveStatusPut(ctx, c, f)
+		d.serveStatusPut(c, f)
 	case "status.list":
-		d.serveStatusList(ctx, c, f)
+		d.serveStatusList(c, f)
 	case "status.remove":
-		d.serveStatusRemove(ctx, c, f)
+		d.serveStatusRemove(c, f)
 	}
 }
 
-func (d *Daemon) serveStatusPut(ctx context.Context, c *conn, f *rigv1.Frame) {
+func (d *Daemon) serveStatusPut(c *conn, f *rigv1.Frame) {
 	var req registryv1.StatusPutRequest
 	if err := proto.Unmarshal(f.GetPayload(), &req); err != nil {
 		c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "status.put: "+err.Error())
@@ -175,10 +176,10 @@ func (d *Daemon) serveStatusPut(ctx context.Context, c *conn, f *rigv1.Frame) {
 
 	d.wakeStatusSweep()
 	d.publishJSON("status.changed", statusEvent{ID: id})
-	c.reply(f.GetStreamId(), &registryv1.StatusPutResponse{Status: proto.Clone(status).(*registryv1.TransientStatus)})
+	c.reply(f.GetStreamId(), &registryv1.StatusPutResponse{Status: proto.CloneOf(status)})
 }
 
-func (d *Daemon) serveStatusList(ctx context.Context, c *conn, f *rigv1.Frame) {
+func (d *Daemon) serveStatusList(c *conn, f *rigv1.Frame) {
 	var req registryv1.StatusListRequest
 	if err := proto.Unmarshal(f.GetPayload(), &req); err != nil {
 		c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "status.list: "+err.Error())
@@ -188,7 +189,7 @@ func (d *Daemon) serveStatusList(ctx context.Context, c *conn, f *rigv1.Frame) {
 	d.expireStatusesLocked(time.Now())
 	statuses := make([]*registryv1.TransientStatus, 0, len(d.statuses))
 	for _, entry := range d.statuses {
-		statuses = append(statuses, proto.Clone(entry.status).(*registryv1.TransientStatus))
+		statuses = append(statuses, proto.CloneOf(entry.status))
 	}
 	d.statusMu.Unlock()
 	sort.Slice(statuses, func(i, j int) bool {
@@ -197,7 +198,7 @@ func (d *Daemon) serveStatusList(ctx context.Context, c *conn, f *rigv1.Frame) {
 	c.reply(f.GetStreamId(), &registryv1.StatusListResponse{Statuses: statuses})
 }
 
-func (d *Daemon) serveStatusRemove(ctx context.Context, c *conn, f *rigv1.Frame) {
+func (d *Daemon) serveStatusRemove(c *conn, f *rigv1.Frame) {
 	var req registryv1.StatusRemoveRequest
 	if err := proto.Unmarshal(f.GetPayload(), &req); err != nil {
 		c.fail(f.GetStreamId(), rigv1.Code_CODE_INVALID, "status.remove: "+err.Error())

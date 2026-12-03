@@ -130,7 +130,7 @@ func (d *Daemon) auditRead(c *conn, records []observe.Record) {
 		return
 	}
 	d.logs.Append(observe.Record{
-		At: now.UnixNano(), Client: "rigd", Kind: observe.KindAudit,
+		At: now.UnixNano(), Client: rigdSession, Kind: observe.KindAudit,
 		Message: "read another client's logs",
 		Attrs:   map[string]string{"reader": reader, "clients": view, "principal": c.principal().Kind.String()},
 	})

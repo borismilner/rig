@@ -184,7 +184,7 @@ type Daemon struct {
 	// askMu guards idempotent opens and terminal question transitions.
 	askMu   sync.Mutex
 	askWake chan struct{}
-	// statusMu serializes temporary status updates with expiry and removal.
+	// statusMu serialises temporary status updates with expiry and removal.
 	statusMu   sync.Mutex
 	statuses   map[string]*statusEntry
 	statusWake chan struct{}
@@ -1125,67 +1125,11 @@ func (d *Daemon) serveSelf(ctx context.Context, c *conn, f *rigv1.Frame, command
 	if command != "hello" && !d.authorizeSelf(ctx, c, f, command) {
 		return
 	}
+	if d.serveSelfInfo(ctx, c, f, command) {
+		return
+	}
 
 	switch command {
-	case "hello":
-		d.serveHello(ctx, c, f)
-
-	case "programs":
-		// Its own function since rig.guidelines took serveSelf past gocyclo's
-		// ceiling, serveSession's precedent.
-		d.servePrograms(c, f)
-
-	case "guidelines":
-		d.serveGuidelines(c, f)
-
-	case "ping":
-		// Its own function since the supervision arm took serveSelf past
-		// gocyclo's ceiling, serveSession's precedent.
-		d.servePing(ctx, c, f)
-
-	case "estate":
-		// UNSCOPED, and it is the only rig method whose answer does not depend
-		// on who is asking (section 14, walked against all six caller rows).
-		// Every field here is a fact about this daemon; none is data belonging
-		// to another principal, so there is nothing to filter. A later field
-		// could quietly destroy that, which is why adding one means walking
-		// the table again.
-		c.reply(f.GetStreamId(), &registryv1.EstateResponse{
-			Name:          d.estate,
-			Role:          estateRole(d.estate),
-			DaemonVersion: d.version,
-			Wire:          d.wire,
-			SemanticsGen:  selfDeclaration().SemanticsGen,
-
-			// Added here and on meta.Estate in the SAME change, which is the
-			// rule stated at EstateIdentity in meta.go: two surfaces
-			// answering "which rig is this" differently is the failure that
-			// answer exists to prevent, and the epoch is the field where the
-			// divergence would be worst - an agent on one surface knowing it
-			// was restarted under while an agent on the other does not, same
-			// daemon, same instant.
-			Epoch: d.epoch,
-			Root:  d.root,
-		})
-
-	case "announce":
-		d.serveAnnounce(c, f)
-
-	case "activity":
-		d.serveActivity(c, f)
-
-	case "peers":
-		d.servePeers(c, f)
-
-	case "describe":
-		d.serveDescribe(ctx, c, f)
-
-	case "session":
-		d.serveSession(c, f)
-
-	case "debug_browser.start":
-		d.serveDebugBrowser(ctx, c, f)
-
 	// SECTION 39's RECORD VERBS, all eight through one arm.
 	//
 	// They are grouped rather than listed because this switch is the function
@@ -1227,7 +1171,7 @@ func (d *Daemon) serveSelf(ctx context.Context, c *conn, f *rigv1.Frame, command
 	case "panel.put", "panel.list", "panel.act":
 		d.servePanel(ctx, c, f, command)
 	case "status.put", "status.list", "status.remove":
-		d.serveStatus(ctx, c, f, command)
+		d.serveStatus(c, f, command)
 
 	// plan/53's SHARED TABLE rides the same arm: it lives in coord.db beside
 	// the leases, and shared.go has why its writer and an owner's witness
@@ -1294,6 +1238,45 @@ func (d *Daemon) serveSelf(ctx context.Context, c *conn, f *rigv1.Frame, command
 	default:
 		c.fail(f.GetStreamId(), rigv1.Code_CODE_NOT_FOUND, "no such method rig."+command)
 	}
+}
+
+// serveSelfInfo handles Rig's small identity and discovery methods away from
+// the larger dispatch switch, keeping that switch focused on service groups.
+func (d *Daemon) serveSelfInfo(ctx context.Context, c *conn, f *rigv1.Frame, command string) bool {
+	switch command {
+	case "hello":
+		d.serveHello(ctx, c, f)
+	case "programs":
+		d.servePrograms(c, f)
+	case "guidelines":
+		d.serveGuidelines(c, f)
+	case "ping":
+		d.servePing(ctx, c, f)
+	case "estate":
+		// UNSCOPED: every field describes this daemon and none depends on the
+		// caller. Keep this wire answer in step with meta.Estate so both surfaces
+		// report the same identity and epoch after a restart.
+		c.reply(f.GetStreamId(), &registryv1.EstateResponse{
+			Name: d.estate, Role: estateRole(d.estate), DaemonVersion: d.version,
+			Wire: d.wire, SemanticsGen: selfDeclaration().SemanticsGen,
+			Epoch: d.epoch, Root: d.root,
+		})
+	case "announce":
+		d.serveAnnounce(c, f)
+	case "activity":
+		d.serveActivity(c, f)
+	case "peers":
+		d.servePeers(c, f)
+	case "describe":
+		d.serveDescribe(ctx, c, f)
+	case "session":
+		d.serveSession(c, f)
+	case "debug_browser.start":
+		d.serveDebugBrowser(ctx, c, f)
+	default:
+		return false
+	}
+	return true
 }
 
 // servePing answers rig.ping, or probes the program it names.

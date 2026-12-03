@@ -162,7 +162,7 @@ func TestRealShell(t *testing.T) {
 		t.Fatalf("register main PID: %v", err)
 	}
 	time.Sleep(200 * time.Millisecond)
-	mainPixel := capturePixel(t, svc, ctx, mainPoint)
+	mainPixel := capturePixel(ctx, t, svc, mainPoint)
 	if !isOutlineRed(mainPixel) {
 		t.Fatalf("main process outline pixel is %v, want red", mainPixel)
 	}
@@ -191,7 +191,7 @@ func TestRealShell(t *testing.T) {
 	}
 	mainPoint = outlineTopPixel(blueWindow)
 	time.Sleep(200 * time.Millisecond)
-	mainPixel = capturePixel(t, svc, ctx, mainPoint)
+	mainPixel = capturePixel(ctx, t, svc, mainPoint)
 	if !isOutlineRed(mainPixel) {
 		t.Fatalf("resized main process outline pixel is %v, want red", mainPixel)
 	}
@@ -199,11 +199,11 @@ func TestRealShell(t *testing.T) {
 		t.Fatalf("register secondary PID: %v", err)
 	}
 	time.Sleep(200 * time.Millisecond)
-	otherPixel := capturePixel(t, svc, ctx, otherPoint)
+	otherPixel := capturePixel(ctx, t, svc, otherPoint)
 	if !isOutlineRed(otherPixel) {
 		t.Fatalf("secondary process outline pixel is %v, want red", otherPixel)
 	}
-	mainPixel = capturePixel(t, svc, ctx, mainPoint)
+	mainPixel = capturePixel(ctx, t, svc, mainPoint)
 	if isOutlineRed(mainPixel) {
 		t.Fatalf("main process retained an outline after registering the other PID: %v", mainPixel)
 	}
@@ -217,7 +217,7 @@ func TestRealShell(t *testing.T) {
 		t.Fatalf("register stale process token: %v", err)
 	}
 	time.Sleep(1200 * time.Millisecond)
-	otherPixel = capturePixel(t, svc, ctx, otherPoint)
+	otherPixel = capturePixel(ctx, t, svc, otherPoint)
 	if isOutlineRed(otherPixel) {
 		t.Fatalf("Shell retained an outline for a stale process token: %v", otherPixel)
 	}
@@ -246,7 +246,7 @@ func TestRealShell(t *testing.T) {
 		t.Fatal("the closed target still has a Shell window")
 	}
 	time.Sleep(200 * time.Millisecond)
-	mainPixel = capturePixel(t, svc, ctx, mainPoint)
+	mainPixel = capturePixel(ctx, t, svc, mainPoint)
 	if isOutlineRed(mainPixel) {
 		t.Fatalf("outline remained after its window closed: %v", mainPixel)
 	}
@@ -274,7 +274,7 @@ func outlineTopPixel(w *Window) Rect {
 	return Rect{X: w.X + w.W/2, Y: w.Y + 1, W: 1, H: 1}
 }
 
-func capturePixel(t *testing.T, svc *Service, ctx context.Context, area Rect) color.NRGBA {
+func capturePixel(ctx context.Context, t *testing.T, svc *Service, area Rect) color.NRGBA {
 	t.Helper()
 	shot, err := svc.Capture(ctx, Target{Kind: KindArea, Area: area}, Options{})
 	if err != nil {
