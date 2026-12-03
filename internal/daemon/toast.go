@@ -40,7 +40,6 @@ const (
 	// maxToastAsks questions in memory; each answer is filed in the record too.
 	maxToastReplies = 3
 	maxToastReply   = 40
-	maxToastAsks    = 256
 	replyKind       = "notification-reply"
 
 	// notificationKind and notificationProject file every notification in
@@ -48,6 +47,11 @@ const (
 	notificationKind    = "notification"
 	notificationProject = "notifications"
 )
+
+// maxToastAsks questions are kept in memory, the newest first; each answer
+// is filed in the record too. A variable only so a test can shrink the ring:
+// filling 256 under the race detector outran a 30 s deadline on CI.
+var maxToastAsks = 256
 
 // toastRing holds the latest toasts and wakes waiters. Its zero value is
 // ready to use.

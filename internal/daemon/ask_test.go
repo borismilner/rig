@@ -218,6 +218,11 @@ func TestAskPolicyNeverRateAndChannelChoice(t *testing.T) {
 }
 
 func TestAnOlderAskCanBeAnsweredAfterTheToastRingDropsIt(t *testing.T) {
+	// Set before the daemon starts and restored after it stops (cleanups run
+	// last-registered first), so no daemon goroutine sees the write race.
+	was := maxToastAsks
+	maxToastAsks = 8
+	t.Cleanup(func() { maxToastAsks = was })
 	sock := upRecordDaemon(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
