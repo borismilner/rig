@@ -35,6 +35,8 @@ func (d *Daemon) serveCapture(ctx context.Context, c *conn, f *rigv1.Frame, comm
 		d.serveCaptureList(ctx, c, f)
 	case "capture.shot":
 		d.serveCaptureShot(ctx, c, f)
+	case "capture.activate":
+		d.serveCaptureActivate(ctx, c, f)
 	}
 }
 
@@ -51,6 +53,25 @@ func (d *Daemon) serveCaptureList(ctx context.Context, c *conn, f *rigv1.Frame) 
 		return
 	}
 	c.reply(f.GetStreamId(), resp)
+}
+
+// serveCaptureActivate brings a window to the front. A program that opened a
+// file asks it, so the file is in front of him rather than in a tab of a
+// minimized browser.
+func (d *Daemon) serveCaptureActivate(ctx context.Context, c *conn, f *rigv1.Frame) {
+	var req registryv1.CaptureActivateRequest
+	if !unmarshalOr(c, f, "capture.activate", &req) {
+		return
+	}
+	start := time.Now()
+	w, err := d.capture.Activate(ctx, req.GetWindow())
+	target := "window " + strconv.FormatUint(req.GetWindow(), 10)
+	d.auditCapture(c, "activate", target, start, nil, err, map[string]string{"target": target})
+	if err != nil {
+		d.failCapture(c, f, "capture.activate", err)
+		return
+	}
+	c.reply(f.GetStreamId(), &registryv1.CaptureActivateResponse{Window: windowWire(&w)})
 }
 
 func (d *Daemon) captureList(ctx context.Context, match string) (*registryv1.CaptureListResponse, error) {

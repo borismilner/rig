@@ -1161,7 +1161,7 @@ func (d *Daemon) serveSelf(ctx context.Context, c *conn, f *rigv1.Frame, command
 	case "events.publish", "events.wait", "timer.arm", "timer.disarm", "timer.list",
 		"config.get", "config.set", "logs.query", "logs.ingest", "logs.coverage", "logs.pin", "notify", "toast.wait", "toast.dnd", "toast.reply", "toast.answer",
 		"toast.retract", "ask.open", "ask.get", "ask.list", "ask.answer", "ask.withdraw", "ask.presented",
-		"capture.list", "capture.shot",
+		"capture.list", "capture.shot", "capture.activate",
 		"sound", "say", "speech.start", "speech.state", "speech.stop",
 		"hand.request", "hand.step", "hand.release", "hand.wait", "hand.answer", "hand.strip",
 		"hand.grant", "hand.ungrant":

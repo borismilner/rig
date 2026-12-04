@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"math"
@@ -34,6 +35,58 @@ func (s screen) Windows(context.Context) ([]capture.Window, error) {
 		{ID: 12, Title: "build log", App: "terminal", W: 80, H: 60},
 		{ID: 13, Title: "build log", App: "terminal", W: 40, H: 30, Focused: true},
 	}, s.err
+}
+
+// raising is a compositor that can also bring a window to the front.
+type raising struct{ screen }
+
+func (r raising) ActivateWindow(ctx context.Context, id uint64) (capture.Window, error) {
+	ws, _ := r.Windows(ctx)
+	for _, w := range ws {
+		if w.ID == id {
+			w.Minimized, w.Focused, w.Visible = false, true, true
+			return w, nil
+		}
+	}
+	return capture.Window{}, fmt.Errorf("%w: no window has id %d", capture.ErrNoTarget, id)
+}
+
+func TestActivateBringsAWindowForwardAndIsLogged(t *testing.T) {
+	sock, d, _ := withScreen(t, raising{})
+	ctx := recordCtx(t)
+	prog := program(t, sock, "opener")
+	var got registryv1.CaptureActivateResponse
+	if err := prog.Call(ctx, "rig.capture.activate", &registryv1.CaptureActivateRequest{Window: 11}, &got); err != nil {
+		t.Fatalf("a program raising a minimized window: %v", err)
+	}
+	if w := got.GetWindow(); w.GetId() != 11 || w.GetMinimized() || !w.GetFocused() {
+		t.Fatalf("the window after activate: %v", w)
+	}
+	wantCode(t, prog.Call(ctx, "rig.capture.activate", &registryv1.CaptureActivateRequest{Window: 999}, &got), rigv1.Code_CODE_NOT_FOUND, "no such window")
+	wantCode(t, prog.Call(ctx, "rig.capture.activate", &registryv1.CaptureActivateRequest{}, &got), rigv1.Code_CODE_INVALID, "no id")
+	var ops int
+	for _, r := range captureLog(t, d) {
+		if r.Attrs["op"] == "activate" {
+			ops++
+			if r.Attrs["caller"] != "opener" || !strings.HasPrefix(r.Attrs["target"], "window ") {
+				t.Fatalf("incomplete activate line: %+v", r)
+			}
+		}
+	}
+	if ops != 3 {
+		t.Fatalf("want 3 activate lines, got %d", ops)
+	}
+}
+
+func TestActivateOnAnOlderExtensionSaysHowToFixIt(t *testing.T) {
+	sock, _, _ := withScreen(t, screen{})
+	c := seated(t, sock, "prober")
+	err := c.Call(recordCtx(t), "rig.capture.activate", &registryv1.CaptureActivateRequest{Window: 11}, &registryv1.CaptureActivateResponse{})
+	wantCode(t, err, rigv1.Code_CODE_UNAVAILABLE, "a backend that cannot raise")
+	var ce *client.CallError
+	if !errors.As(err, &ce) || !strings.Contains(ce.Status.GetFix(), "log out") {
+		t.Fatalf("the refusal must say how to get the call: %v", err)
+	}
 }
 
 func TestCapturePointWireBoundsCoordinates(t *testing.T) {
@@ -247,7 +300,7 @@ func TestABlindDaemonRefusesAndSaysSo(t *testing.T) {
 }
 
 func TestCaptureVerbsAreOnTheAgentDoor(t *testing.T) {
-	for _, id := range []string{"capture.list", "capture.shot"} {
+	for _, id := range []string{"capture.list", "capture.shot", "capture.activate"} {
 		if _, ok := bridged[id]; !ok {
 			t.Errorf("%s is declared but not an MCP tool", id)
 		}

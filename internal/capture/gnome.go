@@ -22,7 +22,8 @@ import (
 // minimized or on another workspace without asking the person each time.
 //
 // The contract is version 1: Version, ListWindows, ListOutputs,
-// CaptureWindow, CaptureArea. A newer extension with a different API number
+// CaptureWindow, CaptureArea; ActivateWindow and SetDebugBrowserPID were
+// added later, so an older running extension answers them UnknownMethod. A newer extension with a different API number
 // is refused rather than half understood.
 
 const (
@@ -133,7 +134,7 @@ func mapBusError(ctx context.Context, err error) error {
 	case "org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NameHasNoOwner":
 		return unavailable("the rig capture extension is not running in the GNOME Shell")
 	case "org.freedesktop.DBus.Error.UnknownMethod":
-		return unavailable("the rig capture extension does not support debug browser outlines")
+		return unavailable("the running rig capture extension is older than this rig and lacks the call; run shellext/install.sh, then log out and in once")
 	case busIface + ".Error.NoSuchWindow":
 		return fmt.Errorf("%w: %s", ErrNoTarget, orElse(msg, "the window is gone"))
 	case busIface + ".Error.BadArgument":
@@ -217,6 +218,22 @@ func (g *GNOME) Windows(ctx context.Context) ([]Window, error) {
 		out = append(out, Window(w))
 	}
 	return out, nil
+}
+
+// ActivateWindow brings one window to the front and answers it as it is then.
+func (g *GNOME) ActivateWindow(ctx context.Context, id uint64) (Window, error) {
+	if _, err := g.Info(ctx); err != nil {
+		return Window{}, err
+	}
+	s, err := g.call(ctx, "ActivateWindow", id)
+	if err != nil {
+		return Window{}, err
+	}
+	var w jsonWindow
+	if err := json.Unmarshal([]byte(s), &w); err != nil {
+		return Window{}, fmt.Errorf("%w: ActivateWindow is not JSON: %w", ErrBadImage, err)
+	}
+	return Window(w), nil
 }
 
 // Outputs lists the monitors.

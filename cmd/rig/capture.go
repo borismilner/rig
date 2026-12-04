@@ -15,8 +15,8 @@ import (
 	"github.com/borismilner/rig/proto/rig/v1/registryv1"
 )
 
-// `rig capture list [MATCH]` and `rig capture shot [target] [options]` -
-// section 58's eyes. A window is named by --window ID (from `list`) or by
+// `rig capture list [MATCH]`, `rig capture shot [target] [options]` and
+// `rig capture activate ID` - section 58's eyes, and bringing a window forward. A window is named by --window ID (from `list`) or by
 // --title and --app substrings; or take --output N, --screen or --area
 // X,Y,WxH. Windows are captured whether or not they are in front, visible
 // or on this workspace. The answer is the path of a file; --json gives the
@@ -24,15 +24,54 @@ import (
 
 func cmdCapture(args []string) error {
 	if len(args) == 0 {
-		return badArgumentf("usage: rig capture <list|shot> ...")
+		return badArgumentf("usage: rig capture <list|shot|activate> ...")
 	}
 	switch args[0] {
 	case "list":
 		return cmdCaptureList(args[1:])
 	case "shot":
 		return cmdCaptureShot(args[1:])
+	case "activate":
+		return cmdCaptureActivate(args[1:])
 	}
-	return badArgumentf("rig capture has list and shot; %q is neither", args[0])
+	return badArgumentf("rig capture has list, shot and activate; %q is none of them", args[0])
+}
+
+// cmdCaptureActivate brings one window, by its id from `rig capture list`, to
+// the front.
+func cmdCaptureActivate(args []string) (err error) {
+	fs := flag.NewFlagSet("capture activate", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "emit JSON")
+	timeout := fs.Duration("timeout", defaultCallTimeout, "how long to wait")
+	flags, positional := partition(args)
+	if err := fs.Parse(flags); err != nil {
+		return err
+	}
+	defer func() { err = inMode(err, *asJSON) }()
+	if len(positional) != 1 {
+		return badArgumentf("usage: rig capture activate ID [--json]")
+	}
+	id, perr := strconv.ParseUint(positional[0], 10, 64)
+	if perr != nil || id == 0 {
+		return badArgumentf("rig capture activate: %q is not a window id; rig capture list shows them", positional[0])
+	}
+	c, err := connect()
+	if err != nil {
+		return noDaemon(err)
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+	defer cancel()
+	var resp registryv1.CaptureActivateResponse
+	if err := call(ctx, c, "rig.capture.activate", &registryv1.CaptureActivateRequest{Window: id}, &resp); err != nil {
+		return err
+	}
+	if *asJSON {
+		return printProtoJSON(&resp)
+	}
+	w := resp.GetWindow()
+	fmt.Printf("%d  %s  %s  %s\n", w.GetId(), windowState(w), w.GetApp(), w.GetTitle())
+	return nil
 }
 
 func cmdCaptureList(args []string) (err error) {

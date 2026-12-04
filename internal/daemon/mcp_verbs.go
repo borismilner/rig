@@ -62,6 +62,7 @@ var bridged = map[string]struct {
 	"ask.withdraw":        {func() proto.Message { return &registryv1.AskWithdrawRequest{} }, func() proto.Message { return &registryv1.AskWithdrawResponse{} }},
 	"capture.list":        {func() proto.Message { return &registryv1.CaptureListRequest{} }, func() proto.Message { return &registryv1.CaptureListResponse{} }},
 	"capture.shot":        {func() proto.Message { return &registryv1.CaptureShotRequest{} }, func() proto.Message { return &registryv1.CaptureShotResponse{} }},
+	"capture.activate":    {func() proto.Message { return &registryv1.CaptureActivateRequest{} }, func() proto.Message { return &registryv1.CaptureActivateResponse{} }},
 	"debug_browser.start": {func() proto.Message { return &verbsv1.DebugBrowserStartRequest{} }, func() proto.Message { return &verbsv1.DebugBrowserStartResponse{} }},
 	"panel.put":           {func() proto.Message { return &verbsv1.PanelPutRequest{} }, func() proto.Message { return &verbsv1.PanelPutResponse{} }},
 	"panel.list":          {func() proto.Message { return &verbsv1.PanelListRequest{} }, func() proto.Message { return &verbsv1.PanelListResponse{} }},

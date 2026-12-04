@@ -108,6 +108,25 @@ func (s *Service) SetDebugBrowserPID(ctx context.Context, pid int) error {
 	return mapCtx(ctx, marker.SetDebugBrowserPID(ctx, pid))
 }
 
+// Activate brings the window with id to the front: unminimized, on the
+// current workspace and focused. Bringing a window forward is what opening a
+// file already does, so like capture it is anybody's to ask and is logged.
+func (s *Service) Activate(ctx context.Context, id uint64) (Window, error) {
+	if id == 0 {
+		return Window{}, fmt.Errorf("%w: a window id from capture.list is required", ErrInvalid)
+	}
+	act, ok := s.be.(interface {
+		ActivateWindow(context.Context, uint64) (Window, error)
+	})
+	if !ok {
+		return Window{}, unavailable("the compositor backend cannot bring a window to the front")
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.limits().filled().Timeout)
+	defer cancel()
+	w, err := act.ActivateWindow(ctx, id)
+	return w, mapCtx(ctx, err)
+}
+
 // Windows lists the windows whose title or application contains match
 // (case-insensitive); an empty match lists them all.
 func (s *Service) Windows(ctx context.Context, match string) ([]Window, error) {

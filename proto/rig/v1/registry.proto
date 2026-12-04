@@ -1157,6 +1157,17 @@ message CaptureListResponse {
   string shell = 4;
 }
 
+// CaptureActivateRequest brings one window to the front: unminimized, shown
+// on the current workspace and focused. The id comes from capture.list.
+message CaptureActivateRequest {
+  uint64 window = 1;
+}
+
+// CaptureActivateResponse is the window as it is after it came forward.
+message CaptureActivateResponse {
+  CaptureWindow window = 1;
+}
+
 // CaptureShotRequest takes one picture. The target is "window", "output",
 // "screen" (every monitor as one picture) or "area"; when it is empty it is
 // a window if window, title or app is set, and an area if area is set.

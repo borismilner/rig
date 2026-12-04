@@ -217,7 +217,7 @@ func (d *Daemon) serveToast(ctx context.Context, c *conn, f *rigv1.Frame, comman
 		d.serveToastRetract(ctx, c, f)
 	case "ask.open", "ask.get", "ask.list", "ask.answer", "ask.withdraw", "ask.presented":
 		d.serveAsk(ctx, c, f, command)
-	case "capture.list", "capture.shot":
+	case "capture.list", "capture.shot", "capture.activate":
 		d.serveCapture(ctx, c, f, command)
 	case "sound", "say", "speech.start", "speech.state", "speech.stop":
 		d.serveSound(ctx, c, f, command)

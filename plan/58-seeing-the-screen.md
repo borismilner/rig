@@ -125,3 +125,23 @@ screen shots are correct. Found and fixed the same day:
   window gives. Minimised native Wayland windows capture correctly.
 - **Still untested:** fractional scale, a fullscreen window, the
   pointer on the live Shell with a real mouse.
+
+## Bringing a window forward (Boris 2026-12-04)
+
+**Requirement.** A program that opens a file for Boris must leave it in
+front of him. Found live: dossier's Open handed an HTML file to the
+desktop, Chrome put it in a tab of a *minimized* window, and nothing
+showed. Boris chose a rig capability over a per-program workaround
+("a" over "open browser kinds with --new-window"), so every program that
+opens something can use it.
+
+**As built.** `capture.activate` (CLI `rig capture activate ID`, MCP
+`capture_activate`): the extension's `ActivateWindow(id)` unminimizes
+the window, switches to its workspace if it is elsewhere, focuses it and
+hides the overview. It lives with capture because the extension, the
+window ids and the log are the same; it moves no pointer and types
+nothing, so it is not a hand action and asks no consent. Anybody may
+call it, and every call is logged (`op=activate`, the id, never the
+title). The extension API stays 1: like `SetDebugBrowserPID`, an older
+running extension answers UnknownMethod, which rig reports as
+unavailable with the fix (reinstall, then log out and in once).

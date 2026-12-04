@@ -28,6 +28,7 @@ const XML = `<node><interface name="org.rig.Capture">
 <method name="ListOutputs"><arg type="s" direction="out" name="json"/></method>
 <method name="CaptureWindow"><arg type="t" direction="in" name="id"/><arg type="s" direction="in" name="path"/><arg type="s" direction="out" name="json"/></method>
 <method name="CaptureArea"><arg type="i" direction="in" name="x"/><arg type="i" direction="in" name="y"/><arg type="i" direction="in" name="w"/><arg type="i" direction="in" name="h"/><arg type="b" direction="in" name="cursor"/><arg type="s" direction="in" name="path"/><arg type="s" direction="out" name="json"/></method>
+<method name="ActivateWindow"><arg type="t" direction="in" name="id"/><arg type="s" direction="out" name="json"/></method>
 <method name="SetDebugBrowserPID"><arg type="i" direction="in" name="pid"/><arg type="s" direction="in" name="start_ticks"/></method>
 </interface></node>`;
 
@@ -129,6 +130,7 @@ export default class RigCapture extends Extension {
             ListWindows: () => JSON.stringify(windows().map(windowInfo)),
             ListOutputs: () => JSON.stringify(outputs()),
             SetDebugBrowserPID: (pid, startTicks) => this._setDebugBrowserPID(pid, startTicks),
+            ActivateWindowAsync: ([id], invocation) => this._run(invocation, () => this._activate(id)),
             CaptureWindowAsync: ([id, path], invocation) => this._run(invocation, () => this._window(id, path)),
             CaptureAreaAsync: ([x, y, w, h, cursor, path], invocation) =>
                 this._run(invocation, () => this._area(x, y, w, h, cursor, path)),
@@ -287,6 +289,23 @@ export default class RigCapture extends Extension {
             return;
         }
         p.then(ok, fail);
+    }
+
+    // _activate brings one window to the front: off its minimized state, onto
+    // the current workspace's view, focused. The Shell is the compositor, so
+    // focus-stealing prevention does not hold it back.
+    async _activate(id) {
+        const w = windows().find(x => Number(x.get_id()) === Number(id));
+        if (!w)
+            throw new Refusal('NoSuchWindow', `no window has id ${id}`);
+        const time = global.get_current_time();
+        const ws = w.is_on_all_workspaces() ? null : w.get_workspace();
+        if (ws && ws !== global.workspace_manager.get_active_workspace())
+            ws.activate_with_focus(w, time);
+        else
+            w.activate(time);
+        Main.overview.hide();
+        return JSON.stringify(windowInfo(w));
     }
 
     async _window(id, path) {

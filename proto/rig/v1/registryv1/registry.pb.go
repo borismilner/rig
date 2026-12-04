@@ -7187,6 +7187,97 @@ func (x *CaptureListResponse) GetShell() string {
 	return ""
 }
 
+// CaptureActivateRequest brings one window to the front: unminimized, shown
+// on the current workspace and focused. The id comes from capture.list.
+type CaptureActivateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Window        uint64                 `protobuf:"varint,1,opt,name=window,proto3" json:"window,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CaptureActivateRequest) Reset() {
+	*x = CaptureActivateRequest{}
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[101]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CaptureActivateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CaptureActivateRequest) ProtoMessage() {}
+
+func (x *CaptureActivateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[101]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CaptureActivateRequest.ProtoReflect.Descriptor instead.
+func (*CaptureActivateRequest) Descriptor() ([]byte, []int) {
+	return file_proto_rig_v1_registry_proto_rawDescGZIP(), []int{101}
+}
+
+func (x *CaptureActivateRequest) GetWindow() uint64 {
+	if x != nil {
+		return x.Window
+	}
+	return 0
+}
+
+// CaptureActivateResponse is the window as it is after it came forward.
+type CaptureActivateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Window        *CaptureWindow         `protobuf:"bytes,1,opt,name=window,proto3" json:"window,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CaptureActivateResponse) Reset() {
+	*x = CaptureActivateResponse{}
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CaptureActivateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CaptureActivateResponse) ProtoMessage() {}
+
+func (x *CaptureActivateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CaptureActivateResponse.ProtoReflect.Descriptor instead.
+func (*CaptureActivateResponse) Descriptor() ([]byte, []int) {
+	return file_proto_rig_v1_registry_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *CaptureActivateResponse) GetWindow() *CaptureWindow {
+	if x != nil {
+		return x.Window
+	}
+	return nil
+}
+
 // CaptureShotRequest takes one picture. The target is "window", "output",
 // "screen" (every monitor as one picture) or "area"; when it is empty it is
 // a window if window, title or app is set, and an area if area is set.
@@ -7222,7 +7313,7 @@ type CaptureShotRequest struct {
 
 func (x *CaptureShotRequest) Reset() {
 	*x = CaptureShotRequest{}
-	mi := &file_proto_rig_v1_registry_proto_msgTypes[101]
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7234,7 +7325,7 @@ func (x *CaptureShotRequest) String() string {
 func (*CaptureShotRequest) ProtoMessage() {}
 
 func (x *CaptureShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_rig_v1_registry_proto_msgTypes[101]
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7247,7 +7338,7 @@ func (x *CaptureShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureShotRequest.ProtoReflect.Descriptor instead.
 func (*CaptureShotRequest) Descriptor() ([]byte, []int) {
-	return file_proto_rig_v1_registry_proto_rawDescGZIP(), []int{101}
+	return file_proto_rig_v1_registry_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *CaptureShotRequest) GetTarget() string {
@@ -7382,7 +7473,7 @@ type CaptureShotResponse struct {
 
 func (x *CaptureShotResponse) Reset() {
 	*x = CaptureShotResponse{}
-	mi := &file_proto_rig_v1_registry_proto_msgTypes[102]
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7394,7 +7485,7 @@ func (x *CaptureShotResponse) String() string {
 func (*CaptureShotResponse) ProtoMessage() {}
 
 func (x *CaptureShotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_rig_v1_registry_proto_msgTypes[102]
+	mi := &file_proto_rig_v1_registry_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7407,7 +7498,7 @@ func (x *CaptureShotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureShotResponse.ProtoReflect.Descriptor instead.
 func (*CaptureShotResponse) Descriptor() ([]byte, []int) {
-	return file_proto_rig_v1_registry_proto_rawDescGZIP(), []int{102}
+	return file_proto_rig_v1_registry_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *CaptureShotResponse) GetPath() string {
@@ -8001,7 +8092,11 @@ const file_proto_rig_v1_registry_proto_rawDesc = "" +
 	"\awindows\x18\x01 \x03(\v2\x15.rig.v1.CaptureWindowR\awindows\x12/\n" +
 	"\aoutputs\x18\x02 \x03(\v2\x15.rig.v1.CaptureOutputR\aoutputs\x12\x10\n" +
 	"\x03api\x18\x03 \x01(\rR\x03api\x12\x14\n" +
-	"\x05shell\x18\x04 \x01(\tR\x05shell\"\x8f\x03\n" +
+	"\x05shell\x18\x04 \x01(\tR\x05shell\"0\n" +
+	"\x16CaptureActivateRequest\x12\x16\n" +
+	"\x06window\x18\x01 \x01(\x04R\x06window\"H\n" +
+	"\x17CaptureActivateResponse\x12-\n" +
+	"\x06window\x18\x01 \x01(\v2\x15.rig.v1.CaptureWindowR\x06window\"\x8f\x03\n" +
 	"\x12CaptureShotRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x16\n" +
 	"\x06window\x18\x02 \x01(\x04R\x06window\x12\x14\n" +
@@ -8118,134 +8213,136 @@ func file_proto_rig_v1_registry_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_rig_v1_registry_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_proto_rig_v1_registry_proto_msgTypes = make([]protoimpl.MessageInfo, 106)
+var file_proto_rig_v1_registry_proto_msgTypes = make([]protoimpl.MessageInfo, 108)
 var file_proto_rig_v1_registry_proto_goTypes = []any{
-	(Depth)(0),                    // 0: rig.v1.Depth
-	(EstateRole)(0),               // 1: rig.v1.EstateRole
-	(Severity)(0),                 // 2: rig.v1.Severity
-	(DndChange)(0),                // 3: rig.v1.DndChange
-	(SoundMute)(0),                // 4: rig.v1.SoundMute
-	(ReadAloud)(0),                // 5: rig.v1.ReadAloud
-	(ToastSound)(0),               // 6: rig.v1.ToastSound
-	(HandPhase)(0),                // 7: rig.v1.HandPhase
-	(HandGrantPhase)(0),           // 8: rig.v1.HandGrantPhase
-	(HandAction)(0),               // 9: rig.v1.HandAction
-	(*Program)(nil),               // 10: rig.v1.Program
-	(*ProgramsRequest)(nil),       // 11: rig.v1.ProgramsRequest
-	(*ProgramsResponse)(nil),      // 12: rig.v1.ProgramsResponse
-	(*EstateRequest)(nil),         // 13: rig.v1.EstateRequest
-	(*EstateResponse)(nil),        // 14: rig.v1.EstateResponse
-	(*Toast)(nil),                 // 15: rig.v1.Toast
-	(*NotifyRequest)(nil),         // 16: rig.v1.NotifyRequest
-	(*ToastReplyRequest)(nil),     // 17: rig.v1.ToastReplyRequest
-	(*ToastReplyResponse)(nil),    // 18: rig.v1.ToastReplyResponse
-	(*ToastAnswer)(nil),           // 19: rig.v1.ToastAnswer
-	(*ToastRetractRequest)(nil),   // 20: rig.v1.ToastRetractRequest
-	(*ToastRetractResponse)(nil),  // 21: rig.v1.ToastRetractResponse
-	(*ToastAnswerRequest)(nil),    // 22: rig.v1.ToastAnswerRequest
-	(*ToastAnswerResponse)(nil),   // 23: rig.v1.ToastAnswerResponse
-	(*NotifyResponse)(nil),        // 24: rig.v1.NotifyResponse
-	(*AskOpenRequest)(nil),        // 25: rig.v1.AskOpenRequest
-	(*Ask)(nil),                   // 26: rig.v1.Ask
-	(*AskOpenResponse)(nil),       // 27: rig.v1.AskOpenResponse
-	(*AskGetRequest)(nil),         // 28: rig.v1.AskGetRequest
-	(*AskGetResponse)(nil),        // 29: rig.v1.AskGetResponse
-	(*AskPresentedRequest)(nil),   // 30: rig.v1.AskPresentedRequest
-	(*AskPresentedResponse)(nil),  // 31: rig.v1.AskPresentedResponse
-	(*AskListRequest)(nil),        // 32: rig.v1.AskListRequest
-	(*AskListResponse)(nil),       // 33: rig.v1.AskListResponse
-	(*AskAnswerRequest)(nil),      // 34: rig.v1.AskAnswerRequest
-	(*AskAnswerResponse)(nil),     // 35: rig.v1.AskAnswerResponse
-	(*AskWithdrawRequest)(nil),    // 36: rig.v1.AskWithdrawRequest
-	(*AskWithdrawResponse)(nil),   // 37: rig.v1.AskWithdrawResponse
-	(*ToastWaitRequest)(nil),      // 38: rig.v1.ToastWaitRequest
-	(*ToastWaitResponse)(nil),     // 39: rig.v1.ToastWaitResponse
-	(*ToastDndRequest)(nil),       // 40: rig.v1.ToastDndRequest
-	(*ToastDndResponse)(nil),      // 41: rig.v1.ToastDndResponse
-	(*SoundRequest)(nil),          // 42: rig.v1.SoundRequest
-	(*SoundResponse)(nil),         // 43: rig.v1.SoundResponse
-	(*SayRequest)(nil),            // 44: rig.v1.SayRequest
-	(*SayResponse)(nil),           // 45: rig.v1.SayResponse
-	(*SpeechStartRequest)(nil),    // 46: rig.v1.SpeechStartRequest
-	(*SpeechHandleRequest)(nil),   // 47: rig.v1.SpeechHandleRequest
-	(*SpeechResponse)(nil),        // 48: rig.v1.SpeechResponse
-	(*HandState)(nil),             // 49: rig.v1.HandState
-	(*HandRequestRequest)(nil),    // 50: rig.v1.HandRequestRequest
-	(*HandGrantRequest)(nil),      // 51: rig.v1.HandGrantRequest
-	(*HandGrantResponse)(nil),     // 52: rig.v1.HandGrantResponse
-	(*HandUngrantRequest)(nil),    // 53: rig.v1.HandUngrantRequest
-	(*HandUngrantResponse)(nil),   // 54: rig.v1.HandUngrantResponse
-	(*HandRequestResponse)(nil),   // 55: rig.v1.HandRequestResponse
-	(*HandStepRequest)(nil),       // 56: rig.v1.HandStepRequest
-	(*HandStepResponse)(nil),      // 57: rig.v1.HandStepResponse
-	(*HandReleaseRequest)(nil),    // 58: rig.v1.HandReleaseRequest
-	(*HandReleaseResponse)(nil),   // 59: rig.v1.HandReleaseResponse
-	(*HandWaitRequest)(nil),       // 60: rig.v1.HandWaitRequest
-	(*HandWaitResponse)(nil),      // 61: rig.v1.HandWaitResponse
-	(*HandStripRequest)(nil),      // 62: rig.v1.HandStripRequest
-	(*HandStripResponse)(nil),     // 63: rig.v1.HandStripResponse
-	(*StatusPutRequest)(nil),      // 64: rig.v1.StatusPutRequest
-	(*StatusPutResponse)(nil),     // 65: rig.v1.StatusPutResponse
-	(*StatusListRequest)(nil),     // 66: rig.v1.StatusListRequest
-	(*StatusListResponse)(nil),    // 67: rig.v1.StatusListResponse
-	(*StatusRemoveRequest)(nil),   // 68: rig.v1.StatusRemoveRequest
-	(*StatusRemoveResponse)(nil),  // 69: rig.v1.StatusRemoveResponse
-	(*TransientStatus)(nil),       // 70: rig.v1.TransientStatus
-	(*HandAnswerRequest)(nil),     // 71: rig.v1.HandAnswerRequest
-	(*HandAnswerResponse)(nil),    // 72: rig.v1.HandAnswerResponse
-	(*Event)(nil),                 // 73: rig.v1.Event
-	(*EventsPublishRequest)(nil),  // 74: rig.v1.EventsPublishRequest
-	(*EventsPublishResponse)(nil), // 75: rig.v1.EventsPublishResponse
-	(*EventsWaitRequest)(nil),     // 76: rig.v1.EventsWaitRequest
-	(*EventsWaitResponse)(nil),    // 77: rig.v1.EventsWaitResponse
-	(*SystemResumed)(nil),         // 78: rig.v1.SystemResumed
-	(*Timer)(nil),                 // 79: rig.v1.Timer
-	(*TimerArmRequest)(nil),       // 80: rig.v1.TimerArmRequest
-	(*TimerArmResponse)(nil),      // 81: rig.v1.TimerArmResponse
-	(*TimerDisarmRequest)(nil),    // 82: rig.v1.TimerDisarmRequest
-	(*TimerDisarmResponse)(nil),   // 83: rig.v1.TimerDisarmResponse
-	(*TimerListRequest)(nil),      // 84: rig.v1.TimerListRequest
-	(*TimerListResponse)(nil),     // 85: rig.v1.TimerListResponse
-	(*TimerFired)(nil),            // 86: rig.v1.TimerFired
-	(*ConfigGetRequest)(nil),      // 87: rig.v1.ConfigGetRequest
-	(*ConfigLayerValue)(nil),      // 88: rig.v1.ConfigLayerValue
-	(*ConfigValue)(nil),           // 89: rig.v1.ConfigValue
-	(*ConfigGetResponse)(nil),     // 90: rig.v1.ConfigGetResponse
-	(*ConfigSetRequest)(nil),      // 91: rig.v1.ConfigSetRequest
-	(*ConfigSetResponse)(nil),     // 92: rig.v1.ConfigSetResponse
-	(*ConfigChanged)(nil),         // 93: rig.v1.ConfigChanged
-	(*LogRecord)(nil),             // 94: rig.v1.LogRecord
-	(*GapBand)(nil),               // 95: rig.v1.GapBand
-	(*LogsQueryRequest)(nil),      // 96: rig.v1.LogsQueryRequest
-	(*LogsQueryResponse)(nil),     // 97: rig.v1.LogsQueryResponse
-	(*LogsIngestRequest)(nil),     // 98: rig.v1.LogsIngestRequest
-	(*LogsIngestResponse)(nil),    // 99: rig.v1.LogsIngestResponse
-	(*LogSegment)(nil),            // 100: rig.v1.LogSegment
-	(*LogsCoverageRequest)(nil),   // 101: rig.v1.LogsCoverageRequest
-	(*LogsCoverageResponse)(nil),  // 102: rig.v1.LogsCoverageResponse
-	(*LogsPinRequest)(nil),        // 103: rig.v1.LogsPinRequest
-	(*LogsPinResponse)(nil),       // 104: rig.v1.LogsPinResponse
-	(*CaptureWindow)(nil),         // 105: rig.v1.CaptureWindow
-	(*CaptureOutput)(nil),         // 106: rig.v1.CaptureOutput
-	(*CaptureRect)(nil),           // 107: rig.v1.CaptureRect
-	(*CapturePoint)(nil),          // 108: rig.v1.CapturePoint
-	(*CaptureListRequest)(nil),    // 109: rig.v1.CaptureListRequest
-	(*CaptureListResponse)(nil),   // 110: rig.v1.CaptureListResponse
-	(*CaptureShotRequest)(nil),    // 111: rig.v1.CaptureShotRequest
-	(*CaptureShotResponse)(nil),   // 112: rig.v1.CaptureShotResponse
-	nil,                           // 113: rig.v1.ConfigSetRequest.ValuesJsonEntry
-	nil,                           // 114: rig.v1.ConfigSetResponse.OutcomeEntry
-	nil,                           // 115: rig.v1.LogRecord.AttrsEntry
-	(*v1.Identity)(nil),           // 116: rig.v1.Identity
-	(v1.Coverage)(0),              // 117: rig.v1.Coverage
-	(*v1.Command)(nil),            // 118: rig.v1.Command
-	(v1.Load)(0),                  // 119: rig.v1.Load
+	(Depth)(0),                      // 0: rig.v1.Depth
+	(EstateRole)(0),                 // 1: rig.v1.EstateRole
+	(Severity)(0),                   // 2: rig.v1.Severity
+	(DndChange)(0),                  // 3: rig.v1.DndChange
+	(SoundMute)(0),                  // 4: rig.v1.SoundMute
+	(ReadAloud)(0),                  // 5: rig.v1.ReadAloud
+	(ToastSound)(0),                 // 6: rig.v1.ToastSound
+	(HandPhase)(0),                  // 7: rig.v1.HandPhase
+	(HandGrantPhase)(0),             // 8: rig.v1.HandGrantPhase
+	(HandAction)(0),                 // 9: rig.v1.HandAction
+	(*Program)(nil),                 // 10: rig.v1.Program
+	(*ProgramsRequest)(nil),         // 11: rig.v1.ProgramsRequest
+	(*ProgramsResponse)(nil),        // 12: rig.v1.ProgramsResponse
+	(*EstateRequest)(nil),           // 13: rig.v1.EstateRequest
+	(*EstateResponse)(nil),          // 14: rig.v1.EstateResponse
+	(*Toast)(nil),                   // 15: rig.v1.Toast
+	(*NotifyRequest)(nil),           // 16: rig.v1.NotifyRequest
+	(*ToastReplyRequest)(nil),       // 17: rig.v1.ToastReplyRequest
+	(*ToastReplyResponse)(nil),      // 18: rig.v1.ToastReplyResponse
+	(*ToastAnswer)(nil),             // 19: rig.v1.ToastAnswer
+	(*ToastRetractRequest)(nil),     // 20: rig.v1.ToastRetractRequest
+	(*ToastRetractResponse)(nil),    // 21: rig.v1.ToastRetractResponse
+	(*ToastAnswerRequest)(nil),      // 22: rig.v1.ToastAnswerRequest
+	(*ToastAnswerResponse)(nil),     // 23: rig.v1.ToastAnswerResponse
+	(*NotifyResponse)(nil),          // 24: rig.v1.NotifyResponse
+	(*AskOpenRequest)(nil),          // 25: rig.v1.AskOpenRequest
+	(*Ask)(nil),                     // 26: rig.v1.Ask
+	(*AskOpenResponse)(nil),         // 27: rig.v1.AskOpenResponse
+	(*AskGetRequest)(nil),           // 28: rig.v1.AskGetRequest
+	(*AskGetResponse)(nil),          // 29: rig.v1.AskGetResponse
+	(*AskPresentedRequest)(nil),     // 30: rig.v1.AskPresentedRequest
+	(*AskPresentedResponse)(nil),    // 31: rig.v1.AskPresentedResponse
+	(*AskListRequest)(nil),          // 32: rig.v1.AskListRequest
+	(*AskListResponse)(nil),         // 33: rig.v1.AskListResponse
+	(*AskAnswerRequest)(nil),        // 34: rig.v1.AskAnswerRequest
+	(*AskAnswerResponse)(nil),       // 35: rig.v1.AskAnswerResponse
+	(*AskWithdrawRequest)(nil),      // 36: rig.v1.AskWithdrawRequest
+	(*AskWithdrawResponse)(nil),     // 37: rig.v1.AskWithdrawResponse
+	(*ToastWaitRequest)(nil),        // 38: rig.v1.ToastWaitRequest
+	(*ToastWaitResponse)(nil),       // 39: rig.v1.ToastWaitResponse
+	(*ToastDndRequest)(nil),         // 40: rig.v1.ToastDndRequest
+	(*ToastDndResponse)(nil),        // 41: rig.v1.ToastDndResponse
+	(*SoundRequest)(nil),            // 42: rig.v1.SoundRequest
+	(*SoundResponse)(nil),           // 43: rig.v1.SoundResponse
+	(*SayRequest)(nil),              // 44: rig.v1.SayRequest
+	(*SayResponse)(nil),             // 45: rig.v1.SayResponse
+	(*SpeechStartRequest)(nil),      // 46: rig.v1.SpeechStartRequest
+	(*SpeechHandleRequest)(nil),     // 47: rig.v1.SpeechHandleRequest
+	(*SpeechResponse)(nil),          // 48: rig.v1.SpeechResponse
+	(*HandState)(nil),               // 49: rig.v1.HandState
+	(*HandRequestRequest)(nil),      // 50: rig.v1.HandRequestRequest
+	(*HandGrantRequest)(nil),        // 51: rig.v1.HandGrantRequest
+	(*HandGrantResponse)(nil),       // 52: rig.v1.HandGrantResponse
+	(*HandUngrantRequest)(nil),      // 53: rig.v1.HandUngrantRequest
+	(*HandUngrantResponse)(nil),     // 54: rig.v1.HandUngrantResponse
+	(*HandRequestResponse)(nil),     // 55: rig.v1.HandRequestResponse
+	(*HandStepRequest)(nil),         // 56: rig.v1.HandStepRequest
+	(*HandStepResponse)(nil),        // 57: rig.v1.HandStepResponse
+	(*HandReleaseRequest)(nil),      // 58: rig.v1.HandReleaseRequest
+	(*HandReleaseResponse)(nil),     // 59: rig.v1.HandReleaseResponse
+	(*HandWaitRequest)(nil),         // 60: rig.v1.HandWaitRequest
+	(*HandWaitResponse)(nil),        // 61: rig.v1.HandWaitResponse
+	(*HandStripRequest)(nil),        // 62: rig.v1.HandStripRequest
+	(*HandStripResponse)(nil),       // 63: rig.v1.HandStripResponse
+	(*StatusPutRequest)(nil),        // 64: rig.v1.StatusPutRequest
+	(*StatusPutResponse)(nil),       // 65: rig.v1.StatusPutResponse
+	(*StatusListRequest)(nil),       // 66: rig.v1.StatusListRequest
+	(*StatusListResponse)(nil),      // 67: rig.v1.StatusListResponse
+	(*StatusRemoveRequest)(nil),     // 68: rig.v1.StatusRemoveRequest
+	(*StatusRemoveResponse)(nil),    // 69: rig.v1.StatusRemoveResponse
+	(*TransientStatus)(nil),         // 70: rig.v1.TransientStatus
+	(*HandAnswerRequest)(nil),       // 71: rig.v1.HandAnswerRequest
+	(*HandAnswerResponse)(nil),      // 72: rig.v1.HandAnswerResponse
+	(*Event)(nil),                   // 73: rig.v1.Event
+	(*EventsPublishRequest)(nil),    // 74: rig.v1.EventsPublishRequest
+	(*EventsPublishResponse)(nil),   // 75: rig.v1.EventsPublishResponse
+	(*EventsWaitRequest)(nil),       // 76: rig.v1.EventsWaitRequest
+	(*EventsWaitResponse)(nil),      // 77: rig.v1.EventsWaitResponse
+	(*SystemResumed)(nil),           // 78: rig.v1.SystemResumed
+	(*Timer)(nil),                   // 79: rig.v1.Timer
+	(*TimerArmRequest)(nil),         // 80: rig.v1.TimerArmRequest
+	(*TimerArmResponse)(nil),        // 81: rig.v1.TimerArmResponse
+	(*TimerDisarmRequest)(nil),      // 82: rig.v1.TimerDisarmRequest
+	(*TimerDisarmResponse)(nil),     // 83: rig.v1.TimerDisarmResponse
+	(*TimerListRequest)(nil),        // 84: rig.v1.TimerListRequest
+	(*TimerListResponse)(nil),       // 85: rig.v1.TimerListResponse
+	(*TimerFired)(nil),              // 86: rig.v1.TimerFired
+	(*ConfigGetRequest)(nil),        // 87: rig.v1.ConfigGetRequest
+	(*ConfigLayerValue)(nil),        // 88: rig.v1.ConfigLayerValue
+	(*ConfigValue)(nil),             // 89: rig.v1.ConfigValue
+	(*ConfigGetResponse)(nil),       // 90: rig.v1.ConfigGetResponse
+	(*ConfigSetRequest)(nil),        // 91: rig.v1.ConfigSetRequest
+	(*ConfigSetResponse)(nil),       // 92: rig.v1.ConfigSetResponse
+	(*ConfigChanged)(nil),           // 93: rig.v1.ConfigChanged
+	(*LogRecord)(nil),               // 94: rig.v1.LogRecord
+	(*GapBand)(nil),                 // 95: rig.v1.GapBand
+	(*LogsQueryRequest)(nil),        // 96: rig.v1.LogsQueryRequest
+	(*LogsQueryResponse)(nil),       // 97: rig.v1.LogsQueryResponse
+	(*LogsIngestRequest)(nil),       // 98: rig.v1.LogsIngestRequest
+	(*LogsIngestResponse)(nil),      // 99: rig.v1.LogsIngestResponse
+	(*LogSegment)(nil),              // 100: rig.v1.LogSegment
+	(*LogsCoverageRequest)(nil),     // 101: rig.v1.LogsCoverageRequest
+	(*LogsCoverageResponse)(nil),    // 102: rig.v1.LogsCoverageResponse
+	(*LogsPinRequest)(nil),          // 103: rig.v1.LogsPinRequest
+	(*LogsPinResponse)(nil),         // 104: rig.v1.LogsPinResponse
+	(*CaptureWindow)(nil),           // 105: rig.v1.CaptureWindow
+	(*CaptureOutput)(nil),           // 106: rig.v1.CaptureOutput
+	(*CaptureRect)(nil),             // 107: rig.v1.CaptureRect
+	(*CapturePoint)(nil),            // 108: rig.v1.CapturePoint
+	(*CaptureListRequest)(nil),      // 109: rig.v1.CaptureListRequest
+	(*CaptureListResponse)(nil),     // 110: rig.v1.CaptureListResponse
+	(*CaptureActivateRequest)(nil),  // 111: rig.v1.CaptureActivateRequest
+	(*CaptureActivateResponse)(nil), // 112: rig.v1.CaptureActivateResponse
+	(*CaptureShotRequest)(nil),      // 113: rig.v1.CaptureShotRequest
+	(*CaptureShotResponse)(nil),     // 114: rig.v1.CaptureShotResponse
+	nil,                             // 115: rig.v1.ConfigSetRequest.ValuesJsonEntry
+	nil,                             // 116: rig.v1.ConfigSetResponse.OutcomeEntry
+	nil,                             // 117: rig.v1.LogRecord.AttrsEntry
+	(*v1.Identity)(nil),             // 118: rig.v1.Identity
+	(v1.Coverage)(0),                // 119: rig.v1.Coverage
+	(*v1.Command)(nil),              // 120: rig.v1.Command
+	(v1.Load)(0),                    // 121: rig.v1.Load
 }
 var file_proto_rig_v1_registry_proto_depIdxs = []int32{
-	116, // 0: rig.v1.Program.identity:type_name -> rig.v1.Identity
-	117, // 1: rig.v1.Program.coverage:type_name -> rig.v1.Coverage
-	118, // 2: rig.v1.Program.commands:type_name -> rig.v1.Command
-	119, // 3: rig.v1.Program.load:type_name -> rig.v1.Load
+	118, // 0: rig.v1.Program.identity:type_name -> rig.v1.Identity
+	119, // 1: rig.v1.Program.coverage:type_name -> rig.v1.Coverage
+	120, // 2: rig.v1.Program.commands:type_name -> rig.v1.Command
+	121, // 3: rig.v1.Program.load:type_name -> rig.v1.Load
 	0,   // 4: rig.v1.ProgramsRequest.depth:type_name -> rig.v1.Depth
 	10,  // 5: rig.v1.ProgramsResponse.programs:type_name -> rig.v1.Program
 	1,   // 6: rig.v1.EstateResponse.role:type_name -> rig.v1.EstateRole
@@ -8288,9 +8385,9 @@ var file_proto_rig_v1_registry_proto_depIdxs = []int32{
 	88,  // 43: rig.v1.ConfigValue.winner:type_name -> rig.v1.ConfigLayerValue
 	88,  // 44: rig.v1.ConfigValue.losers:type_name -> rig.v1.ConfigLayerValue
 	89,  // 45: rig.v1.ConfigGetResponse.values:type_name -> rig.v1.ConfigValue
-	113, // 46: rig.v1.ConfigSetRequest.values_json:type_name -> rig.v1.ConfigSetRequest.ValuesJsonEntry
-	114, // 47: rig.v1.ConfigSetResponse.outcome:type_name -> rig.v1.ConfigSetResponse.OutcomeEntry
-	115, // 48: rig.v1.LogRecord.attrs:type_name -> rig.v1.LogRecord.AttrsEntry
+	115, // 46: rig.v1.ConfigSetRequest.values_json:type_name -> rig.v1.ConfigSetRequest.ValuesJsonEntry
+	116, // 47: rig.v1.ConfigSetResponse.outcome:type_name -> rig.v1.ConfigSetResponse.OutcomeEntry
+	117, // 48: rig.v1.LogRecord.attrs:type_name -> rig.v1.LogRecord.AttrsEntry
 	94,  // 49: rig.v1.LogsQueryResponse.records:type_name -> rig.v1.LogRecord
 	95,  // 50: rig.v1.LogsQueryResponse.gaps:type_name -> rig.v1.GapBand
 	94,  // 51: rig.v1.LogsIngestRequest.records:type_name -> rig.v1.LogRecord
@@ -8298,16 +8395,17 @@ var file_proto_rig_v1_registry_proto_depIdxs = []int32{
 	100, // 53: rig.v1.LogsCoverageResponse.segments:type_name -> rig.v1.LogSegment
 	105, // 54: rig.v1.CaptureListResponse.windows:type_name -> rig.v1.CaptureWindow
 	106, // 55: rig.v1.CaptureListResponse.outputs:type_name -> rig.v1.CaptureOutput
-	107, // 56: rig.v1.CaptureShotRequest.area:type_name -> rig.v1.CaptureRect
-	107, // 57: rig.v1.CaptureShotRequest.crop:type_name -> rig.v1.CaptureRect
-	105, // 58: rig.v1.CaptureShotResponse.window:type_name -> rig.v1.CaptureWindow
-	106, // 59: rig.v1.CaptureShotResponse.output:type_name -> rig.v1.CaptureOutput
-	108, // 60: rig.v1.CaptureShotResponse.pointer_position:type_name -> rig.v1.CapturePoint
-	61,  // [61:61] is the sub-list for method output_type
-	61,  // [61:61] is the sub-list for method input_type
-	61,  // [61:61] is the sub-list for extension type_name
-	61,  // [61:61] is the sub-list for extension extendee
-	0,   // [0:61] is the sub-list for field type_name
+	105, // 56: rig.v1.CaptureActivateResponse.window:type_name -> rig.v1.CaptureWindow
+	107, // 57: rig.v1.CaptureShotRequest.area:type_name -> rig.v1.CaptureRect
+	107, // 58: rig.v1.CaptureShotRequest.crop:type_name -> rig.v1.CaptureRect
+	105, // 59: rig.v1.CaptureShotResponse.window:type_name -> rig.v1.CaptureWindow
+	106, // 60: rig.v1.CaptureShotResponse.output:type_name -> rig.v1.CaptureOutput
+	108, // 61: rig.v1.CaptureShotResponse.pointer_position:type_name -> rig.v1.CapturePoint
+	62,  // [62:62] is the sub-list for method output_type
+	62,  // [62:62] is the sub-list for method input_type
+	62,  // [62:62] is the sub-list for extension type_name
+	62,  // [62:62] is the sub-list for extension extendee
+	0,   // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_proto_rig_v1_registry_proto_init() }
@@ -8321,7 +8419,7 @@ func file_proto_rig_v1_registry_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_rig_v1_registry_proto_rawDesc), len(file_proto_rig_v1_registry_proto_rawDesc)),
 			NumEnums:      10,
-			NumMessages:   106,
+			NumMessages:   108,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

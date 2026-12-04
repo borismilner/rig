@@ -74,6 +74,13 @@ func (e *ext) SetDebugBrowserPID(pid int32, startTicks string) *dbus.Error {
 	return e.outlineErr
 }
 
+func (e *ext) ActivateWindow(id uint64) (string, *dbus.Error) {
+	if id != 7 {
+		return "", dbus.NewError(busIface+".Error.NoSuchWindow", []any{"no window has id"})
+	}
+	return `{"id":7,"title":"term","app":"gjs","pid":1,"workspace":0,"minimized":false,"focused":true,"visible":true,"x":1,"y":2,"w":30,"h":20}`, nil
+}
+
 func (e *ext) outlineRegistration() (int32, string) {
 	e.outlineMu.Lock()
 	defer e.outlineMu.Unlock()
@@ -192,6 +199,40 @@ func TestGNOMEOutlineUnavailableOnOlderExtension(t *testing.T) {
 	defer g.Close()
 	if err := g.SetDebugBrowserPID(context.Background(), os.Getpid()); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("want unavailable on older extension, got %v", err)
+	}
+}
+
+func TestGNOMEActivateWindow(t *testing.T) {
+	dial := bus(t)
+	serve(t, dial, goodExt())
+	g := NewGNOME(dial)
+	defer g.Close()
+	w, err := g.ActivateWindow(context.Background(), 7)
+	if err != nil || w.ID != 7 || !w.Focused || w.Minimized {
+		t.Fatalf("activate: %+v %v", w, err)
+	}
+	if _, err := g.ActivateWindow(context.Background(), 8); !errors.Is(err, ErrNoTarget) {
+		t.Fatalf("want no target for an unknown id, got %v", err)
+	}
+}
+
+func TestGNOMEActivateUnavailableOnOlderExtension(t *testing.T) {
+	dial := bus(t)
+	c, err := dial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	if err := c.Export(legacyExt{}, busPath, busIface); err != nil {
+		t.Fatal(err)
+	}
+	if rep, err := c.RequestName(busName, dbus.NameFlagDoNotQueue); err != nil || rep != dbus.RequestNameReplyPrimaryOwner {
+		t.Fatalf("name: %v %v", rep, err)
+	}
+	g := NewGNOME(dial)
+	defer g.Close()
+	if _, err := g.ActivateWindow(context.Background(), 7); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "log out") {
+		t.Fatalf("want unavailable with the fix on an older extension, got %v", err)
 	}
 }
 
